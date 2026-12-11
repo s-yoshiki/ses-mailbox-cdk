@@ -28,7 +28,7 @@ export type Message = {
   /** SES's verdicts for a received mail. */
   verdicts?: { spf: string; dkim: string; dmarc: string; spam: string; virus: string } | undefined;
   /** For a sent mail: `sending` / `delivered` / `bounced` / `complained` / `rejected`. */
-  deliveryStatus?: string | undefined;
+  deliveryStatus?: DeliveryStatus | undefined;
 };
 
 export type MailboxRecord = {
@@ -51,3 +51,27 @@ export type ThreadSummary = {
 };
 
 export type Page<T> = { items: T[]; nextCursor?: string | undefined };
+
+export type DeliveryStatus =
+  | 'sending'
+  | 'delivered'
+  | 'delayed'
+  | 'rejected'
+  | 'bounced'
+  | 'complained'
+  | 'failed';
+
+export type Suppression = {
+  tenantId: string;
+  address: string;
+  reason: 'bounce' | 'complaint' | 'manual';
+  at: string;
+};
+
+/** Where a sent message lives, found by the ID SES gave it. */
+export type SentRef = {
+  tenantId: string;
+  mailboxId: string;
+  receivedAt: string;
+  messageKey: string;
+};

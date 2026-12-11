@@ -12,6 +12,9 @@ catalogs:
     '@aws-sdk/client-s3':
       specifier: ^3.1185.0
       version: 3.1189.0
+    '@aws-sdk/client-sesv2':
+      specifier: ^3.1185.0
+      version: 3.1189.0
     '@aws-sdk/lib-dynamodb':
       specifier: ^3.1185.0
       version: 3.1189.0
@@ -30,6 +33,9 @@ catalogs:
     '@types/node':
       specifier: ^26.6.11
       version: 26.6.12
+    '@types/nodemailer':
+      specifier: ^7.0.0
+      version: 7.0.12
     aws-cdk:
       specifier: ^2.1149.0
       version: 2.1150.0
@@ -48,6 +54,9 @@ catalogs:
     mailparser:
       specifier: ^3.7.4
       version: 3.15.4
+    nodemailer:
+      specifier: ^7.0.0
+      version: 7.0.13
     oxfmt:
       specifier: 0.80.0
       version: 0.80.0
@@ -98,6 +107,37 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
+
+  apps/events:
+    dependencies:
+      '@aws-sdk/client-dynamodb':
+        specifier: 'catalog:'
+        version: 3.1189.0
+      '@aws-sdk/lib-dynamodb':
+        specifier: 'catalog:'
+        version: 3.1189.0(@aws-sdk/client-dynamodb@3.1189.0)
+      '@repo/mail-core':
+        specifier: workspace:*
+        version: link:../../packages/mail-core
+      '@repo/mail-store':
+        specifier: workspace:*
+        version: link:../../packages/mail-store
+    devDependencies:
+      '@repo/tsconfig':
+        specifier: workspace:*
+        version: link:../../configs/tsconfig
+      '@types/aws-lambda':
+        specifier: 'catalog:'
+        version: 8.10.165
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   apps/ingest:
     dependencies:
@@ -231,6 +271,40 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/mail-send:
+    dependencies:
+      '@aws-sdk/client-s3':
+        specifier: 'catalog:'
+        version: 3.1189.0
+      '@aws-sdk/client-sesv2':
+        specifier: 'catalog:'
+        version: 3.1189.0
+      '@repo/mail-core':
+        specifier: workspace:*
+        version: link:../mail-core
+      '@repo/mail-store':
+        specifier: workspace:*
+        version: link:../mail-store
+      nodemailer:
+        specifier: 'catalog:'
+        version: 7.0.13
+    devDependencies:
+      '@repo/tsconfig':
+        specifier: workspace:*
+        version: link:../../configs/tsconfig
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      '@types/nodemailer':
+        specifier: 'catalog:'
+        version: 7.0.12
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/mail-store:
     dependencies:
       '@aws-sdk/client-dynamodb':
@@ -297,6 +371,10 @@ packages:
 
   '@aws-sdk/client-s3@3.1189.0':
     resolution: {integrity: sha512-0eiho1SqL66v6bTkXPr5wliyB+OYvvlXbF9/Xp9TuOPyF80UipPiU2sU4fbMkM9EIfrJyocCIfzFNMfZpod3iQ==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-sesv2@3.1189.0':
+    resolution: {integrity: sha512-Z7CobMxwWrX7PHbiMzNDm0N+oEh3ML2PrRpJcoCR2enTjekgdYut4kNwPT6eQd5jxYP+L3T/9vM8I6s5vY/A4A==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/core@3.981.4':
@@ -1228,6 +1306,9 @@ packages:
   '@types/node@26.6.12':
     resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
 
+  '@types/nodemailer@7.0.12':
+    resolution: {integrity: sha512-80vKwiIsVSyFA1rRovH59jNPLBOuc6dRZIHEu40gXTkBkZnQv8vog1xSGEb9j5q/tdMAs5ivvDR2pLTU0hGHXA==}
+
   '@typescript/typescript-aix-ppc64@7.0.2':
     resolution: {integrity: sha512-MTKKkWB7p/0E9xi1d1tHtZ5PiLkGEMIq88pK2CubZjOsLtYTLqhgIgi6zepFa+9GHZ6h05NMCkQxGKiPXMxXtQ==}
     engines: {node: '>=16.20.0'}
@@ -1614,6 +1695,10 @@ packages:
     resolution: {integrity: sha512-ExGtgSByaI7csV6iLLlyFGMRo8c9xvVR+p8zvnguI4/ndjIHpAiSlA3mK7G6GGzl6IkCUvdt2ibUnf4SBDOHoA==}
     engines: {node: '>=20.0.0'}
 
+  nodemailer@7.0.13:
+    resolution: {integrity: sha512-PNDFSJdP+KFgdsG3ZzMXCgquO7I6McjY2vlqILjtJd0hy8wEvtugS9xKRF2NWlPNGxvLCXlTNIae4serI7dinw==}
+    engines: {node: '>=6.0.0'}
+
   obliterator@1.6.1:
     resolution: {integrity: sha512-9WXswnqINnnhOG/5SLimUlzuU1hFJUc8zkwyD59Sd+dPOMf05PmnYG/d6Q7HZ+KmgkZJa1PxRso6QdM3sTNHig==}
 
@@ -1893,6 +1978,18 @@ snapshots:
       '@aws-sdk/core': 3.981.4
       '@aws-sdk/credential-provider-node': 3.972.102
       '@aws-sdk/middleware-sdk-s3': 3.972.95
+      '@aws-sdk/signature-v4-multi-region': 3.996.53
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.21.0
+      tslib: 2.9.1
+
+  '@aws-sdk/client-sesv2@3.1189.0':
+    dependencies:
+      '@aws-sdk/core': 3.981.4
+      '@aws-sdk/credential-provider-node': 3.972.102
       '@aws-sdk/signature-v4-multi-region': 3.996.53
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
@@ -2586,6 +2683,10 @@ snapshots:
     dependencies:
       undici-types: 8.9.0
 
+  '@types/nodemailer@7.0.12':
+    dependencies:
+      '@types/node': 26.6.12
+
   '@typescript/typescript-aix-ppc64@7.0.2':
     optional: true
 
@@ -2894,6 +2995,8 @@ snapshots:
     optional: true
 
   nodemailer@10.6.6: {}
+
+  nodemailer@7.0.13: {}
 
   obliterator@1.6.1: {}
 
