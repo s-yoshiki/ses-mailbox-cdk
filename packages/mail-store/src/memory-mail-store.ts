@@ -1,5 +1,15 @@
 import type { MailStore } from './mail-store';
-import type { AddressRoute, Folder, MailboxRecord, Message, Page, ThreadSummary } from './types';
+import type {
+  AddressRoute,
+  DeliveryStatus,
+  Folder,
+  MailboxRecord,
+  Message,
+  Page,
+  SentRef,
+  Suppression,
+  ThreadSummary,
+} from './types';
 
 /** An in-memory `MailStore` that behaves like the DynamoDB one, for tests of the apps. */
 export class MemoryMailStore implements MailStore {
@@ -7,6 +17,8 @@ export class MemoryMailStore implements MailStore {
   readonly routes = new Map<string, AddressRoute>();
   readonly messages = new Map<string, Message>();
   readonly threads = new Map<string, ThreadSummary>();
+  readonly suppressions = new Map<string, Suppression>();
+  readonly sent = new Map<string, SentRef>();
 
   async resolveAddress(lookupKeys: string[]) {
     for (const key of lookupKeys) {
@@ -74,5 +86,35 @@ export class MemoryMailStore implements MailStore {
     return [...this.messages.values()].filter(
       (message) => message.mailboxId === mailboxId && message.threadId === threadId,
     );
+  }
+
+  async putSuppression(suppression: Suppression) {
+    const key = `${suppression.tenantId}/${suppression.address}`;
+    if (!this.suppressions.has(key)) this.suppressions.set(key, suppression);
+  }
+
+  async findSuppressed(tenantId: string, addresses: string[]) {
+    return [...new Set(addresses)].filter((address) =>
+      this.suppressions.has(`${tenantId}/${address}`),
+    );
+  }
+
+  async removeSuppression(tenantId: string, address: string) {
+    this.suppressions.delete(`${tenantId}/${address}`);
+  }
+
+  async linkSent(sesMessageId: string, ref: SentRef) {
+    this.sent.set(sesMessageId, ref);
+  }
+
+  async findSent(sesMessageId: string) {
+    return this.sent.get(sesMessageId);
+  }
+
+  async setDeliveryStatus(ref: SentRef, status: DeliveryStatus) {
+    const key = `${ref.mailboxId}/${ref.receivedAt}/${ref.messageKey}`;
+    const message = this.messages.get(key);
+    if (!message) throw new Error('no such message');
+    this.messages.set(key, { ...message, deliveryStatus: status });
   }
 }

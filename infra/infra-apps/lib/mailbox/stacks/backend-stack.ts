@@ -43,16 +43,18 @@ export type BackendStackProps = StackProps & {
   mailBucket: IBucket;
   key: IKey;
   ingestQueue: IQueue;
+  eventsQueue: IQueue;
 };
 
-/** The Lambdas. For now only `ingest`, which turns each stored mail into a message in the table. */
+/** The queue-driven Lambdas: `ingest` stores each received mail, `events` applies delivery events. */
 export class BackendStack extends Stack {
   readonly ingestFunction: NodejsFunction;
+  readonly eventsFunction: NodejsFunction;
 
   constructor(
     scope: Construct,
     id: string,
-    { table, mailBucket, key, ingestQueue, ...props }: BackendStackProps,
+    { table, mailBucket, key, ingestQueue, eventsQueue, ...props }: BackendStackProps,
   ) {
     super(scope, id, props);
 
@@ -69,6 +71,17 @@ export class BackendStack extends Stack {
 
     this.ingestFunction.addEventSource(
       new SqsEventSource(ingestQueue, { batchSize: 10, reportBatchItemFailures: true }),
+    );
+
+    this.eventsFunction = appFunction(this, 'Events', {
+      app: 'events',
+      timeout: Duration.seconds(60),
+      environment: { TABLE_NAME: table.tableName },
+    });
+    table.grantReadWriteData(this.eventsFunction);
+    key.grantEncryptDecrypt(this.eventsFunction);
+    this.eventsFunction.addEventSource(
+      new SqsEventSource(eventsQueue, { batchSize: 10, reportBatchItemFailures: true }),
     );
   }
 }

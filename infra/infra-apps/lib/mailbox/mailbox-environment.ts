@@ -31,6 +31,7 @@ export class MailboxEnvironment extends Stage {
       mailBucket: data.mailBucket,
       key: data.key,
       ingestQueue: mail.ingestQueue,
+      eventsQueue: mail.eventsQueue,
     });
   }
 }

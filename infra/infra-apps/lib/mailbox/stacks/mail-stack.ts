@@ -11,8 +11,31 @@ import { Topic } from 'aws-cdk-lib/aws-sns';
 import { SqsSubscription } from 'aws-cdk-lib/aws-sns-subscriptions';
 import { Queue, QueueEncryption } from 'aws-cdk-lib/aws-sqs';
 import { CnameRecord, MxRecord, PublicHostedZone, TxtRecord } from 'aws-cdk-lib/aws-route53';
-import { ConfigurationSet, EmailIdentity, Identity } from 'aws-cdk-lib/aws-ses';
+import {
+  ConfigurationSet,
+  ConfigurationSetEventDestination,
+  EmailIdentity,
+  EmailSendingEvent,
+  EventDestination,
+  Identity,
+  SuppressionReasons,
+} from 'aws-cdk-lib/aws-ses';
 import type { Construct } from 'constructs';
+
+/** A queue that retries a message five times and then parks it in a dead-letter queue for 14 days. */
+function queueWithDeadLetter(scope: Construct, id: string) {
+  const deadLetterQueue = new Queue(scope, `${id}DeadLetterQueue`, {
+    encryption: QueueEncryption.SQS_MANAGED,
+    retentionPeriod: Duration.days(14),
+  });
+  const queue = new Queue(scope, `${id}Queue`, {
+    encryption: QueueEncryption.SQS_MANAGED,
+    // Longer than the consuming Lambda's timeout (60 s), as SQS asks.
+    visibilityTimeout: Duration.seconds(360),
+    deadLetterQueue: { queue: deadLetterQueue, maxReceiveCount: 5 },
+  });
+  return { queue, deadLetterQueue };
+}
 
 const activateRuleSet = (ruleSetName?: string) => ({
   service: 'SES',
@@ -43,6 +66,9 @@ export class MailStack extends Stack {
   /** Receipt notifications, one per stored mail. */
   readonly ingestQueue: Queue;
   readonly ingestDeadLetterQueue: Queue;
+  /** Delivery events (delivery, bounce, complaint, reject, delay) of the mail sent with the configuration set. */
+  readonly eventsQueue: Queue;
+  readonly eventsDeadLetterQueue: Queue;
 
   constructor(
     scope: Construct,
@@ -59,6 +85,8 @@ export class MailStack extends Stack {
     this.configurationSet = new ConfigurationSet(this, 'ConfigurationSet', {
       reputationMetrics: true,
       sendingEnabled: true,
+      // SES itself also stops sending to addresses that bounced or complained, in this account.
+      suppressionReasons: SuppressionReasons.BOUNCES_AND_COMPLAINTS,
     });
 
     for (const domain of domains) {
@@ -103,21 +131,35 @@ export class MailStack extends Stack {
       });
     }
 
-    this.ingestDeadLetterQueue = new Queue(this, 'IngestDeadLetterQueue', {
-      encryption: QueueEncryption.SQS_MANAGED,
-      retentionPeriod: Duration.days(14),
-    });
-    this.ingestQueue = new Queue(this, 'IngestQueue', {
-      encryption: QueueEncryption.SQS_MANAGED,
-      // Longer than the ingest Lambda's timeout (60 s), as SQS asks.
-      visibilityTimeout: Duration.seconds(360),
-      deadLetterQueue: { queue: this.ingestDeadLetterQueue, maxReceiveCount: 5 },
-    });
+    ({ queue: this.ingestQueue, deadLetterQueue: this.ingestDeadLetterQueue } = queueWithDeadLetter(
+      this,
+      'Ingest',
+    ));
+    ({ queue: this.eventsQueue, deadLetterQueue: this.eventsDeadLetterQueue } = queueWithDeadLetter(
+      this,
+      'Events',
+    ));
 
     const receiptTopic = new Topic(this, 'ReceiptTopic');
     receiptTopic.addSubscription(
       new SqsSubscription(this.ingestQueue, { rawMessageDelivery: true }),
     );
+
+    const eventsTopic = new Topic(this, 'EventsTopic');
+    eventsTopic.addSubscription(
+      new SqsSubscription(this.eventsQueue, { rawMessageDelivery: true }),
+    );
+    new ConfigurationSetEventDestination(this, 'Events', {
+      configurationSet: this.configurationSet,
+      destination: EventDestination.snsTopic(eventsTopic),
+      events: [
+        EmailSendingEvent.DELIVERY,
+        EmailSendingEvent.BOUNCE,
+        EmailSendingEvent.COMPLAINT,
+        EmailSendingEvent.REJECT,
+        EmailSendingEvent.DELIVERY_DELAY,
+      ],
+    });
 
     // Only one rule set is active per region.
     const ruleSet = new ReceiptRuleSet(this, 'RuleSet', {

@@ -15,5 +15,10 @@ export const keys = {
     pk: `MBX#${mailboxId}`,
     sk: `THR#${threadId}`,
   }),
+  suppression: (tenantId: string, address: string) => ({
+    pk: `T#${tenantId}`,
+    sk: `SUP#${address}`,
+  }),
+  sent: (sesMessageId: string) => ({ pk: `SENT#${sesMessageId}`, sk: 'META' }),
   folder: (mailboxId: string, folder: Folder) => `MBX#${mailboxId}#${folder}`,
 };

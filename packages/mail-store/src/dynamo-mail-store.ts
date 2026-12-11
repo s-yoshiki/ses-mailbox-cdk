@@ -1,5 +1,7 @@
 import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
 import {
+  BatchGetCommand,
+  DeleteCommand,
   DynamoDBDocumentClient,
   GetCommand,
   PutCommand,
@@ -8,7 +10,17 @@ import {
 } from '@aws-sdk/lib-dynamodb';
 import { keys } from './keys';
 import type { MailStore } from './mail-store';
-import type { AddressRoute, Folder, MailboxRecord, Message, Page, ThreadSummary } from './types';
+import type {
+  AddressRoute,
+  DeliveryStatus,
+  Folder,
+  MailboxRecord,
+  Message,
+  Page,
+  SentRef,
+  Suppression,
+  ThreadSummary,
+} from './types';
 
 type Item = Record<string, unknown>;
 
@@ -156,5 +168,83 @@ export class DynamoMailStore implements MailStore {
       }),
     );
     return (result.Items ?? []).map(toMessage);
+  }
+
+  async putSuppression(suppression: Suppression): Promise<void> {
+    try {
+      await this.db.send(
+        new PutCommand({
+          TableName: this.table,
+          Item: { ...keys.suppression(suppression.tenantId, suppression.address), ...suppression },
+          ConditionExpression: 'attribute_not_exists(pk)',
+        }),
+      );
+    } catch (error) {
+      if (!(error instanceof ConditionalCheckFailedException)) throw error;
+    }
+  }
+
+  async findSuppressed(tenantId: string, addresses: string[]): Promise<string[]> {
+    const unique = [...new Set(addresses)];
+    const found: string[] = [];
+    // BatchGet takes at most 100 keys.
+    for (let i = 0; i < unique.length; i += 100) {
+      const chunk = unique.slice(i, i + 100);
+      const { Responses } = await this.db.send(
+        new BatchGetCommand({
+          RequestItems: {
+            [this.table]: { Keys: chunk.map((address) => keys.suppression(tenantId, address)) },
+          },
+        }),
+      );
+      for (const item of Responses?.[this.table] ?? []) found.push(item.address as string);
+    }
+    return found;
+  }
+
+  async removeSuppression(tenantId: string, address: string): Promise<void> {
+    await this.db.send(
+      new DeleteCommand({ TableName: this.table, Key: keys.suppression(tenantId, address) }),
+    );
+  }
+
+  async linkSent(sesMessageId: string, ref: SentRef): Promise<void> {
+    await this.db.send(
+      new PutCommand({
+        TableName: this.table,
+        // Delivery events stop mattering after a while.
+        Item: {
+          ...keys.sent(sesMessageId),
+          ...ref,
+          expiresAt: Math.floor(Date.now() / 1000) + 90 * 24 * 3600,
+        },
+      }),
+    );
+  }
+
+  async findSent(sesMessageId: string): Promise<SentRef | undefined> {
+    const { Item } = await this.db.send(
+      new GetCommand({ TableName: this.table, Key: keys.sent(sesMessageId) }),
+    );
+    return Item
+      ? {
+          tenantId: Item.tenantId as string,
+          mailboxId: Item.mailboxId as string,
+          receivedAt: Item.receivedAt as string,
+          messageKey: Item.messageKey as string,
+        }
+      : undefined;
+  }
+
+  async setDeliveryStatus(ref: SentRef, status: DeliveryStatus): Promise<void> {
+    await this.db.send(
+      new UpdateCommand({
+        TableName: this.table,
+        Key: keys.message(ref.mailboxId, ref.receivedAt, ref.messageKey),
+        UpdateExpression: 'SET deliveryStatus = :status',
+        ConditionExpression: 'attribute_exists(pk)',
+        ExpressionAttributeValues: { ':status': status },
+      }),
+    );
   }
 }
