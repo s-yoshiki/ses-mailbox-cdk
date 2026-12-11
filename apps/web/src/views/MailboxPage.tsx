@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { useParams, useSearch } from '@tanstack/react-router';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useMe } from '../lib/queries';
 import { Compose } from './Compose';
 import { MessageList } from './MessageList';
 import { MessageView } from './MessageView';
+import { SearchResults } from './SearchResults';
 import { Sidebar } from './Sidebar';
 
 export function MailboxPage() {
@@ -12,7 +14,11 @@ export function MailboxPage() {
     mailboxId: string;
     folder: string;
   };
-  const search = useSearch({ strict: false }) as { m?: string; compose?: 'new' | 'reply' };
+  const search = useSearch({ strict: false }) as {
+    m?: string;
+    compose?: 'new' | 'reply';
+    q?: string;
+  };
   const navigate = useNavigate();
   const { data: me, error } = useMe();
 
@@ -31,13 +37,27 @@ export function MailboxPage() {
           >
             新規作成
           </button>
+          <SearchBox
+            key={search.q ?? ''}
+            initial={search.q ?? ''}
+            onSearch={(q) =>
+              void navigate({
+                to: '.',
+                search: (previous) => ({ ...previous, q: q || undefined, m: undefined }),
+              })
+            }
+          />
         </div>
-        <MessageList
-          tenantId={tenantId}
-          mailboxId={mailboxId}
-          folder={folder}
-          selected={search.m}
-        />
+        {search.q ? (
+          <SearchResults tenantId={tenantId} q={search.q} selected={search.m} />
+        ) : (
+          <MessageList
+            tenantId={tenantId}
+            mailboxId={mailboxId}
+            folder={folder}
+            selected={search.m}
+          />
+        )}
       </main>
       <section className="reading-pane">
         {search.compose ? (
@@ -58,5 +78,33 @@ export function MailboxPage() {
         )}
       </section>
     </div>
+  );
+}
+
+function SearchBox({ initial, onSearch }: { initial: string; onSearch: (q: string) => void }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <form
+      className="search"
+      role="search"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSearch(value.trim());
+      }}
+    >
+      <input
+        type="search"
+        value={value}
+        maxLength={300}
+        placeholder="検索 (from: to: subject: has:attachment after:2026-01-01)"
+        aria-label="メールを検索"
+        onChange={(event) => setValue(event.target.value)}
+      />
+      {initial && (
+        <button type="button" onClick={() => onSearch('')}>
+          クリア
+        </button>
+      )}
+    </form>
   );
 }

@@ -1,5 +1,6 @@
 import { parseMime } from '@repo/mail-core';
 import { MemoryMailStore } from '@repo/mail-store';
+import type { SearchDoc } from '@repo/search';
 import { describe, expect, it } from 'vitest';
 import { AllRecipientsSuppressedError, sendMail, type RawSender } from './send';
 
@@ -116,5 +117,24 @@ describe('sendMail', () => {
       sendMail({ tenantId: 't', mailboxId: 'm', draft }, { store, sender, storage }),
     ).rejects.toThrow('MessageRejected');
     expect((await store.listMessages('m', 'sent')).items[0]?.deliveryStatus).toBe('failed');
+  });
+});
+
+describe('search index', () => {
+  it('adds the sent mail to the index', async () => {
+    const { store, sender, storage } = setup();
+    const docs: SearchDoc[] = [];
+    await sendMail(
+      { tenantId: 't', mailboxId: 'm', draft },
+      { store, sender, storage, index: { add: async (doc) => void docs.push(doc) } },
+    );
+    expect(docs).toHaveLength(1);
+    expect(docs[0]).toMatchObject({
+      tenantId: 't',
+      mailboxId: 'm',
+      subject: '見積のご連絡',
+      fromAddress: 'team@mail.example.com',
+    });
+    expect(docs[0]?.to.toLowerCase()).toContain('alice@example.org');
   });
 });

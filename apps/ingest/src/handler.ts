@@ -2,6 +2,7 @@ import { parseSesNotification } from '@repo/mail-core';
 import type { SQSBatchResponse, SQSEvent } from 'aws-lambda';
 import { ingest, type RawMailStorage } from './ingest';
 import type { MailStore } from '@repo/mail-store';
+import type { SearchIndexWriter } from '@repo/search';
 
 /** SNS wraps the SES notification in an envelope unless raw delivery is on. */
 const notificationBody = (body: string): string => {
@@ -13,7 +14,11 @@ const notificationBody = (body: string): string => {
  * Handles a batch from SQS. A failed record is reported on its own, so the rest of the batch is
  * not retried, and the failed one goes to the dead-letter queue after the queue's retries.
  */
-export function createHandler(deps: { store: MailStore; storage: RawMailStorage }) {
+export function createHandler(deps: {
+  store: MailStore;
+  storage: RawMailStorage;
+  index?: SearchIndexWriter | undefined;
+}) {
   return async (event: SQSEvent): Promise<SQSBatchResponse> => {
     const batchItemFailures: SQSBatchResponse['batchItemFailures'] = [];
     for (const record of event.Records) {

@@ -187,3 +187,13 @@ pnpm workspace + Turborepo、`catalog:` で依存統一、oxlint/oxfmt、knip、
 - 配信は CloudFront + S3(OAC)。`/api/*` は同じオリジンで HTTP API に転送する(CORS なし)。SPA の再読み込みは CloudFront Function で `index.html` にする(エラーページ方式だと API の 403 / 404 も書き換わるため)。セキュリティヘッダー(CSP、HSTS、frame DENY、noindex)を付ける。
 - 証明書は us-east-1 の `Certificate` スタック。`apps/web/dist` が無いときは Certificate / Web スタックを作らない(先に `pnpm --filter @repo/web build`)。
 - 既知の制約: HTML メールの iframe は高さ固定(同一オリジン不可のため内容の高さを測れない)。外部画像の表示切り替えは未実装。
+
+## 16. 実装メモ(フェーズ 5)
+
+- 全文検索は `packages/search`。**拡張(`fts` / `httpfs`)は使わない**(ADR 0003 のスパイクで取得できなかったため)。組み込みの `read_parquet` と `ILIKE` だけで動く。本文は検索用に文字 bi-gram 化せず、そのまま `ILIKE` で部分一致にしている(日本語もそのまま検索できる)。
+- 書き込み: `ingest` と送信は、メール 1 通ごとの JSON を `search/pending/<tenant>/<mailbox>/<messageKey>.json` に書く(同じキーなので再実行しても重複しない)。5 分ごとの `indexer` Lambda が Parquet(`search/data/tenant=<t>/dt=<日>/part-*.parquet`)にまとめ、pending を消す。同じ日のファイルが 20 を超えたら 1 つに統合する。
+- 読み込み: API が呼び出し者の権限でメールボックスを決め、内部の `search` Lambda を同期呼び出しする。search Lambda は、そのテナントのファイルだけを `/tmp` に落として(キーに ETag を含めるので古い写しは読まない)問い合わせる。テナントとメールボックスはクエリ文字列から決めない。検索語はパラメータで束縛し、`%` `_` はエスケープする。
+- 構文: 語は AND、`"句"`、`from:` `to:` `subject:` `has:attachment` `after:YYYY-MM-DD` `before:YYYY-MM-DD`。ゴミ箱と迷惑メールは `folder` を指定したときだけ対象。
+- 結果は DynamoDB の最新の状態で作り直す(削除済みや移動済みを反映する)。索引は派生物で、S3 の生メールから作り直せる。
+- search / indexer Lambda は DuckDB のネイティブモジュールを含むので、`pnpm --filter @repo/search-app build` が esbuild と `npm install --os=linux --cpu=arm64` で `apps/search/dist` を作る。無いときは検索を作らない(API は `SEARCH_FUNCTION` が無いので検索が失敗する)。
+- 既知の制約: 検索は直近の 5 分以内に届いたメールをまだ含まない。Lambda 上での実測(件数と応答時間)は未実施。索引の作り直し用スクリプトは未実装。
