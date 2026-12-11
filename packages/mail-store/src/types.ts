@@ -68,6 +68,30 @@ export type Suppression = {
   at: string;
 };
 
+export type AuditAction =
+  | 'message.view'
+  | 'message.update'
+  | 'message.send'
+  | 'attachment.download'
+  | 'mailbox.create'
+  | 'domain.add'
+  | 'member.invite'
+  | 'member.remove'
+  | 'suppression.remove';
+
+/** Who did what, and when. Kept for a year, then DynamoDB expires it. */
+export type AuditEntry = {
+  tenantId: string;
+  /** ISO time. */
+  at: string;
+  userId: string;
+  email: string;
+  action: AuditAction;
+  /** What it was done to: a message ID, an address, a user ID. */
+  target?: string | undefined;
+  mailboxId?: string | undefined;
+};
+
 /** Where a sent message lives, found by the ID SES gave it. */
 export type SentRef = {
   tenantId: string;

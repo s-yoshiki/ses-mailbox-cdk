@@ -9,6 +9,7 @@ import type {
   MessagePatch,
   Page,
   SentRef,
+  AuditEntry,
   Suppression,
   Tenant,
   ThreadSummary,
@@ -43,6 +44,10 @@ export interface MailStore {
   findSuppressed(tenantId: string, addresses: string[]): Promise<string[]>;
   removeSuppression(tenantId: string, address: string): Promise<void>;
   listSuppressions(tenantId: string): Promise<Suppression[]>;
+  /** Appends to the tenant's audit log. */
+  putAudit(entry: AuditEntry): Promise<void>;
+  /** The newest entries first. */
+  listAudit(tenantId: string, options?: { limit?: number }): Promise<AuditEntry[]>;
   /** Remembers which message SES's ID belongs to, so a delivery event can find it. */
   linkSent(sesMessageId: string, ref: SentRef): Promise<void>;
   findSent(sesMessageId: string): Promise<SentRef | undefined>;

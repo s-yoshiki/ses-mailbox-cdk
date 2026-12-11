@@ -2,7 +2,7 @@ import { ENDPOINTS } from '@repo/api-contract';
 import { domainOf, normalizeAddress } from '@repo/mail-core';
 import type { MailboxRecord } from '@repo/mail-store';
 import type { Hono } from 'hono';
-import { requireAdmin, requireMember, requireUser } from './access';
+import { audit, requireAdmin, requireMember, requireUser } from './access';
 import type { ApiDeps } from './deps';
 import { ApiError } from './errors';
 import { readBody } from './validate';
@@ -49,7 +49,7 @@ export function tenantRoutes(app: Hono, deps: ApiDeps) {
   });
 
   app.post(ENDPOINTS.createMailbox.path, async (c) => {
-    const { member } = await requireAdmin(deps, c, c.req.param('tenantId'));
+    const { user, member } = await requireAdmin(deps, c, c.req.param('tenantId'));
     const body = await readBody(c, ENDPOINTS.createMailbox.request);
     const address = normalizeAddress(body.address);
     const aliases = body.aliases.map((alias) => alias.trim().toLowerCase());
@@ -77,6 +77,7 @@ export function tenantRoutes(app: Hono, deps: ApiDeps) {
       aliases,
     };
     await store.putMailbox(mailbox);
+    await audit(deps, user, member.tenantId, 'mailbox.create', { target: address });
     return c.json(mailboxView(mailbox), 201);
   });
 
@@ -95,7 +96,7 @@ export function tenantRoutes(app: Hono, deps: ApiDeps) {
   });
 
   app.post(ENDPOINTS.addDomain.path, async (c) => {
-    const { member } = await requireAdmin(deps, c, c.req.param('tenantId'));
+    const { user, member } = await requireAdmin(deps, c, c.req.param('tenantId'));
     const { domain } = await readBody(c, ENDPOINTS.addDomain.request);
     const claimed = await store.claimDomain({
       tenantId: member.tenantId,
@@ -104,6 +105,7 @@ export function tenantRoutes(app: Hono, deps: ApiDeps) {
       createdAt: (deps.now?.() ?? new Date()).toISOString(),
     });
     if (!claimed) throw new ApiError(409, 'domain_taken', `${domain} already belongs to a tenant`);
+    await audit(deps, user, member.tenantId, 'domain.add', { target: domain });
     const { records, managed } = await deps.provisioner.provision(domain);
     // A managed domain gets its records right away and only waits for DKIM; others add them by hand.
     return c.json({ domain, status: 'pending' as const, ...(managed ? {} : { records }) }, 201);
@@ -123,7 +125,7 @@ export function tenantRoutes(app: Hono, deps: ApiDeps) {
   });
 
   app.post(ENDPOINTS.inviteMember.path, async (c) => {
-    const { member: caller } = await requireAdmin(deps, c, c.req.param('tenantId'));
+    const { user, member: caller } = await requireAdmin(deps, c, c.req.param('tenantId'));
     const body = await readBody(c, ENDPOINTS.inviteMember.request);
     // Only an owner makes owners and admins.
     if (body.role !== 'member' && caller.role !== 'owner') throw new ApiError(403, 'forbidden');
@@ -141,11 +143,12 @@ export function tenantRoutes(app: Hono, deps: ApiDeps) {
       mailboxIds: body.mailboxIds,
     };
     await store.putMember(member);
+    await audit(deps, user, caller.tenantId, 'member.invite', { target: email });
     return c.json({ userId, email, role: member.role, mailboxIds: member.mailboxIds }, 201);
   });
 
   app.delete(ENDPOINTS.removeMember.path, async (c) => {
-    const { member: caller } = await requireAdmin(deps, c, c.req.param('tenantId'));
+    const { user, member: caller } = await requireAdmin(deps, c, c.req.param('tenantId'));
     const userId = c.req.param('userId');
     const target = await store.getMember(caller.tenantId, userId);
     if (!target) throw new ApiError(404, 'not_found');
@@ -155,6 +158,7 @@ export function tenantRoutes(app: Hono, deps: ApiDeps) {
       if (owners.length === 1) throw new ApiError(409, 'last_owner', 'a tenant needs an owner');
     }
     await store.removeMember(caller.tenantId, userId);
+    await audit(deps, user, caller.tenantId, 'member.remove', { target: userId });
     return c.json({ ok: true as const });
   });
 
@@ -163,12 +167,18 @@ export function tenantRoutes(app: Hono, deps: ApiDeps) {
     return c.json({ items: await store.listSuppressions(member.tenantId) });
   });
 
-  app.delete(ENDPOINTS.removeSuppression.path, async (c) => {
+  app.get(ENDPOINTS.listAudit.path, async (c) => {
     const { member } = await requireAdmin(deps, c, c.req.param('tenantId'));
-    await store.removeSuppression(
-      member.tenantId,
-      decodeURIComponent(c.req.param('address')).toLowerCase(),
-    );
+    const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 100) || 100, 1), 500);
+    const entries = await store.listAudit(member.tenantId, { limit });
+    return c.json({ items: entries.map(({ tenantId: _tenant, ...entry }) => entry) });
+  });
+
+  app.delete(ENDPOINTS.removeSuppression.path, async (c) => {
+    const { user, member } = await requireAdmin(deps, c, c.req.param('tenantId'));
+    const address = decodeURIComponent(c.req.param('address')).toLowerCase();
+    await store.removeSuppression(member.tenantId, address);
+    await audit(deps, user, member.tenantId, 'suppression.remove', { target: address });
     return c.json({ ok: true as const });
   });
 }

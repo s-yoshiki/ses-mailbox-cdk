@@ -143,6 +143,25 @@ export const SuppressionSchema = z.object({
   at: z.string(),
 });
 
+export const AuditEntrySchema = z.object({
+  at: z.string(),
+  userId: z.string(),
+  email: z.string(),
+  action: z.enum([
+    'message.view',
+    'message.update',
+    'message.send',
+    'attachment.download',
+    'mailbox.create',
+    'domain.add',
+    'member.invite',
+    'member.remove',
+    'suppression.remove',
+  ]),
+  target: z.string().optional(),
+  mailboxId: z.string().optional(),
+});
+
 export const ErrorSchema = z.object({ error: z.string(), message: z.string().optional() });
 
 export type MessageSummary = z.infer<typeof MessageSummarySchema>;
@@ -249,6 +268,11 @@ export const ENDPOINTS = {
     method: 'GET',
     path: '/api/tenants/:tenantId/search',
     response: SearchResponseSchema,
+  },
+  listAudit: {
+    method: 'GET',
+    path: '/api/tenants/:tenantId/audit',
+    response: z.object({ items: z.array(AuditEntrySchema) }),
   },
   listSuppressions: {
     method: 'GET',

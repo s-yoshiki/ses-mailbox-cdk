@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   ConditionalCheckFailedException,
   TransactionCanceledException,
@@ -25,6 +26,7 @@ import type {
   MessagePatch,
   Page,
   SentRef,
+  AuditEntry,
   Suppression,
   Tenant,
   ThreadSummary,
@@ -218,6 +220,52 @@ export class DynamoMailStore implements MailStore {
 
   async listSuppressions(tenantId: string): Promise<Suppression[]> {
     return (await this.queryPrefix(`T#${tenantId}`, 'SUP#')) as Suppression[];
+  }
+
+  async putAudit(entry: AuditEntry): Promise<void> {
+    await this.db.send(
+      new PutCommand({
+        TableName: this.table,
+        Item: {
+          ...keys.audit(entry.tenantId, entry.at.slice(0, 7), entry.at, randomUUID()),
+          ...entry,
+          expiresAt: Math.floor(Date.parse(entry.at) / 1000) + 400 * 24 * 3600,
+        },
+      }),
+    );
+  }
+
+  async listAudit(tenantId: string, options: { limit?: number } = {}): Promise<AuditEntry[]> {
+    const limit = options.limit ?? 100;
+    const found: AuditEntry[] = [];
+    // Newest month first; stop at the limit, or after a year with nothing more.
+    const month = new Date();
+    for (let back = 0; back < 13 && found.length < limit; back += 1) {
+      const key = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() - back, 1))
+        .toISOString()
+        .slice(0, 7);
+      const result = await this.db.send(
+        new QueryCommand({
+          TableName: this.table,
+          KeyConditionExpression: 'pk = :pk',
+          ExpressionAttributeValues: { ':pk': `AUD#${tenantId}#${key}` },
+          ScanIndexForward: false,
+          Limit: limit - found.length,
+        }),
+      );
+      for (const item of result.Items ?? []) {
+        found.push({
+          tenantId: item.tenantId as string,
+          at: item.at as string,
+          userId: item.userId as string,
+          email: item.email as string,
+          action: item.action as AuditEntry['action'],
+          target: item.target as string | undefined,
+          mailboxId: item.mailboxId as string | undefined,
+        });
+      }
+    }
+    return found;
   }
 
   async linkSent(sesMessageId: string, ref: SentRef): Promise<void> {
