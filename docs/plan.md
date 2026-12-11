@@ -8,7 +8,9 @@
 | 項目 | 決定 |
 |---|---|
 | DNS | Route53(DKIM / MX / SPF / DMARC を CDK で自動作成) |
-| 初期デプロイ先ドメイン | `s-yoshiki.com`(Web UI は `mail.s-yoshiki.com` 想定)。ただし**特定ドメインに依存しない汎用設計**にする(§2.6) |
+| 初期デプロイ先 | AWS アカウント `678419967477`、Hosted Zone `s-yoshiki.com`(Route53)。ただし**特定ドメインに依存しない汎用設計**にする(§2.6) |
+| 受信ドメイン(初期) | `mail.s-yoshiki.com` のサブドメインのみ。ルート `s-yoshiki.com` の既存 MX/SPF には触れない |
+| Web UI | `mail.s-yoshiki.com`(一般公開しない。§2.7) |
 | 利用形態 | 複数ユーザー・複数ドメインのチーム用(マルチテナント) |
 | UI | Web UI あり(React + Vite + TanStack Router/Query の SPA) |
 | 言語 | TypeScript(CDK / Lambda / Web) |
@@ -47,6 +49,13 @@
    - 受信ドメインは Web UI のドメイン追加(§5 の実行時操作)でも増やせる。管理対象は「この基盤が操作を許された Hosted Zone」のリストで制限し、外部管理 DNS のドメインは必要なレコードを画面に表示して手動登録できるようにする。
    - 送信元 MAIL FROM、Cognito のメール送信元、CloudFront の証明書も、設定のドメインから導出する。
    - アプリ内の文言・サイト名・ロゴは `site` 設定(name, logo)に外出しし、固有名をハードコードしない。
+
+7. **非公開運用(一般公開しない)**:
+   - Cognito のセルフサインアップを無効にし、管理者の招待のみでユーザーを作る。MFA(TOTP)を必須にする。
+   - Web は `noindex`(robots + `X-Robots-Tag`)。API はすべて JWT 必須で、公開エンドポイントは持たない。
+   - 追加の入口制限が必要なら、CloudFront の WAF(IP 許可リスト)を設定でオン/オフできるようにする(既定はオフ。WAF は固定費がかかる)。
+8. **`mail.s-yoshiki.com` の DNS**: 同じ名前に MX(受信)と A/AAAA エイリアス(CloudFront)を置く。レコード種別が異なるので共存できる(CNAME は使わない)。MAIL FROM は衝突を避けて `bounce.mail.s-yoshiki.com`、DKIM は SES が発行する `*._domainkey.mail.s-yoshiki.com`。送信元アドレスは `@mail.s-yoshiki.com`。DMARC は `_dmarc.mail.s-yoshiki.com` に `p=none` で開始し、配信が安定したら引き上げる。
+   - 将来ルートドメインへ移す場合は、設定の `bootstrapDomains` と MX を差し替えるだけにする(既存メールサービスからの移行は別手順)。
 
 ## 3. データモデル(DynamoDB 単一テーブル)
 
@@ -143,7 +152,7 @@ pnpm workspace + Turborepo、`catalog:` で依存統一、oxlint/oxfmt、knip、
 
 ## 11. 未決事項
 
-- `s-yoshiki.com` の Hosted Zone ID と AWS アカウント ID、Web の公開名(`mail.s-yoshiki.com` で良いか)。`config/prd.json` に入れる。
-- `s-yoshiki.com` の既存 MX/SPF との衝突(既に別メールサービスを使っている場合、ルートドメインの MX は置き換えない。受信は `mail.s-yoshiki.com` などのサブドメインから始める選択肢がある)。
+- `s-yoshiki.com` の Hosted Zone ID(未受領)。`config/prd.json` に入れる。
+- AWS リージョン(主リージョンと SES 受信リージョン)。
 - SES 受信リージョン。
 - 課金・プランの有無(テナントの上限だけ先に持つ)。
