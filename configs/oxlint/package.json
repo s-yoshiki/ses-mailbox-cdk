@@ -1,0 +1,11 @@
+{
+  "name": "@repo/oxlint",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./base.ts"
+  },
+  "devDependencies": {
+    "oxlint": "catalog:"
+  }
+}

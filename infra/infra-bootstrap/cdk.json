@@ -1,0 +1,7 @@
+{
+  "app": "npx tsx bin/bootstrap.ts",
+  "watch": {
+    "include": ["**"],
+    "exclude": ["README.md", "cdk*.json", "**/*.md", "**/node_modules"]
+  }
+}

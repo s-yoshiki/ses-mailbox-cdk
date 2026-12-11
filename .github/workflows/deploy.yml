@@ -1,0 +1,56 @@
+name: Deploy
+
+# Run by hand from the Actions tab. The AWS credentials come from GitHub's OIDC token, so the
+# repository holds no access keys. The role is created by `GithubOidc` (`infra/infra-bootstrap`,
+# docs/ops/aws-bootstrap.md), and only runs on `main` may assume it.
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: diff only shows the changes; deploy applies them
+        type: choice
+        options: [diff, deploy]
+        default: diff
+      stacks:
+        description: The stacks to run, such as 'Mbx/Prd/*' or 'Mbx/Prd/Data'
+        type: string
+        default: 'Mbx/Prd/*'
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-northeast-1
+
+jobs:
+  cdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: cdk ${{ inputs.command }} ${{ inputs.stacks }}
+        working-directory: infra/infra-apps
+        env:
+          COMMAND: ${{ inputs.command }}
+          STACKS: ${{ inputs.stacks }}
+        run: |
+          if [ "$COMMAND" = deploy ]; then
+            pnpm exec cdk deploy "$STACKS" --require-approval never
+          else
+            pnpm exec cdk diff "$STACKS"
+          fi
