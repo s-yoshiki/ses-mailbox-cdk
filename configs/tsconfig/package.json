@@ -4,6 +4,8 @@
   "type": "module",
   "exports": {
     "./base.json": "./base.json",
-    "./node.json": "./node.json"
+    "./node.json": "./node.json",
+    "./react.json": "./react.json",
+    "./web.json": "./web.json"
   }
 }
