@@ -15,3 +15,16 @@
 5. リポジトリが immutable な OIDC subject を使う場合は、`infra/infra-bootstrap/bin/bootstrap.ts` に `subjectPrefix` を設定する。
 6. SES の本番送信にはサンドボックス解除の申請が必要。早めに申請する(コンソールの SES > Account dashboard)。
 7. `s-yoshiki.com` のルートの MX/SPF は変更しない。この基盤が書くのは `mail.s-yoshiki.com` 配下のレコードだけ。
+
+## 最初のテナントを作る
+
+CDK のデプロイ後、管理者が 1 度だけ実行する。`bootstrapDomains` のドメインは CDK が SES の設定まで済ませているので、`--domain` で最初のテナントに割り当てる。
+
+```bash
+TABLE_NAME=<DataStack のテーブル名> USER_POOL_ID=<AuthStack のユーザープール ID> \
+  pnpm --filter @repo/create-tenant create-tenant \
+  --name "My team" --owner you@example.com \
+  --domain mail.s-yoshiki.com --mailbox "team@mail.s-yoshiki.com:Team"
+```
+
+オーナーには Cognito から招待メール(仮パスワード)が届く。初回のサインインで認証アプリ(TOTP)の登録が必須になる。以降の招待・ドメイン追加・メールボックス作成は Web UI から行う。

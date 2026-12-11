@@ -6,16 +6,28 @@ settings:
 
 catalogs:
   default:
+    '@aws-sdk/client-cognito-identity-provider':
+      specifier: ^3.1185.0
+      version: 3.1189.0
     '@aws-sdk/client-dynamodb':
       specifier: ^3.1185.0
       version: 3.1189.0
+    '@aws-sdk/client-route-53':
+      specifier: ^3.1185.0
+      version: 3.1189.0
     '@aws-sdk/client-s3':
+      specifier: ^3.1185.0
+      version: 3.1189.0
+    '@aws-sdk/client-ses':
       specifier: ^3.1185.0
       version: 3.1189.0
     '@aws-sdk/client-sesv2':
       specifier: ^3.1185.0
       version: 3.1189.0
     '@aws-sdk/lib-dynamodb':
+      specifier: ^3.1185.0
+      version: 3.1189.0
+    '@aws-sdk/s3-request-presigner':
       specifier: ^3.1185.0
       version: 3.1189.0
     '@duckdb/node-api':
@@ -48,6 +60,9 @@ catalogs:
     esbuild:
       specifier: 0.28.2
       version: 0.28.2
+    hono:
+      specifier: ^4.13.23
+      version: 4.13.24
     knip:
       specifier: 6.48.0
       version: 6.48.0
@@ -107,6 +122,67 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
+
+  apps/api:
+    dependencies:
+      '@aws-sdk/client-cognito-identity-provider':
+        specifier: 'catalog:'
+        version: 3.1189.0
+      '@aws-sdk/client-dynamodb':
+        specifier: 'catalog:'
+        version: 3.1189.0
+      '@aws-sdk/client-route-53':
+        specifier: 'catalog:'
+        version: 3.1189.0
+      '@aws-sdk/client-s3':
+        specifier: 'catalog:'
+        version: 3.1189.0
+      '@aws-sdk/client-ses':
+        specifier: 'catalog:'
+        version: 3.1189.0
+      '@aws-sdk/client-sesv2':
+        specifier: 'catalog:'
+        version: 3.1189.0
+      '@aws-sdk/lib-dynamodb':
+        specifier: 'catalog:'
+        version: 3.1189.0(@aws-sdk/client-dynamodb@3.1189.0)
+      '@aws-sdk/s3-request-presigner':
+        specifier: 'catalog:'
+        version: 3.1189.0
+      '@repo/api-contract':
+        specifier: workspace:*
+        version: link:../../packages/api-contract
+      '@repo/domain-admin':
+        specifier: workspace:*
+        version: link:../../packages/domain-admin
+      '@repo/mail-core':
+        specifier: workspace:*
+        version: link:../../packages/mail-core
+      '@repo/mail-send':
+        specifier: workspace:*
+        version: link:../../packages/mail-send
+      '@repo/mail-store':
+        specifier: workspace:*
+        version: link:../../packages/mail-store
+      hono:
+        specifier: 'catalog:'
+        version: 4.13.24
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@repo/tsconfig':
+        specifier: workspace:*
+        version: link:../../configs/tsconfig
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   apps/events:
     dependencies:
@@ -249,6 +325,53 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/api-contract:
+    dependencies:
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@repo/tsconfig':
+        specifier: workspace:*
+        version: link:../../configs/tsconfig
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/domain-admin:
+    dependencies:
+      '@aws-sdk/client-cognito-identity-provider':
+        specifier: 'catalog:'
+        version: 3.1189.0
+      '@aws-sdk/client-route-53':
+        specifier: 'catalog:'
+        version: 3.1189.0
+      '@aws-sdk/client-ses':
+        specifier: 'catalog:'
+        version: 3.1189.0
+      '@aws-sdk/client-sesv2':
+        specifier: 'catalog:'
+        version: 3.1189.0
+    devDependencies:
+      '@repo/tsconfig':
+        specifier: workspace:*
+        version: link:../../configs/tsconfig
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/mail-core:
     dependencies:
       mailparser:
@@ -327,6 +450,37 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
+  scripts/create-tenant:
+    dependencies:
+      '@aws-sdk/client-cognito-identity-provider':
+        specifier: 'catalog:'
+        version: 3.1189.0
+      '@aws-sdk/client-dynamodb':
+        specifier: 'catalog:'
+        version: 3.1189.0
+      '@aws-sdk/lib-dynamodb':
+        specifier: 'catalog:'
+        version: 3.1189.0(@aws-sdk/client-dynamodb@3.1189.0)
+      '@repo/domain-admin':
+        specifier: workspace:*
+        version: link:../../packages/domain-admin
+      '@repo/mail-store':
+        specifier: workspace:*
+        version: link:../../packages/mail-store
+    devDependencies:
+      '@repo/tsconfig':
+        specifier: workspace:*
+        version: link:../../configs/tsconfig
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.15
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
   scripts/duckdb-spike:
     dependencies:
       '@duckdb/node-api':
@@ -365,12 +519,24 @@ packages:
     resolution: {integrity: sha512-p6uSD4qGEqcHhe9nt9Q7j3cLD7WogBXgIN5q8y5puREscQbC182X9ls0BpHlQD0ww1K7M7lOa1N2uXqCJXrQ6A==}
     engines: {node: '>=20.0.0'}
 
+  '@aws-sdk/client-cognito-identity-provider@3.1189.0':
+    resolution: {integrity: sha512-6rHhADWMgtQvN2SAp7WabtivVx0ptBuzdP7W9VQNBT7qy5MN6A+S12BVJJtifQAk0uYSEYnSQYcPDAjbGMp/Tw==}
+    engines: {node: '>=20.0.0'}
+
   '@aws-sdk/client-dynamodb@3.1189.0':
     resolution: {integrity: sha512-bHiscJdwnlzh5GD7vXlvJcKedGXRrXHjBJYH203ss/MubyWUSe16znC9gezAydrwz4qXE0Pu8vqoNtugyoz6GQ==}
     engines: {node: '>=20.0.0'}
 
+  '@aws-sdk/client-route-53@3.1189.0':
+    resolution: {integrity: sha512-kUNO2OVaaSKWOgDJjOx67UPP8rvfbnMCSNx9SWcfVkb+6VIeAkiZcF/Fk6hQLpkMrAD27RjZVbkz57ii04Ba9w==}
+    engines: {node: '>=20.0.0'}
+
   '@aws-sdk/client-s3@3.1189.0':
     resolution: {integrity: sha512-0eiho1SqL66v6bTkXPr5wliyB+OYvvlXbF9/Xp9TuOPyF80UipPiU2sU4fbMkM9EIfrJyocCIfzFNMfZpod3iQ==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-ses@3.1189.0':
+    resolution: {integrity: sha512-aPyexSzxQUftXOdCIK2+TdS96KLb37cgHkqcPhAJ/oeIYlPQHsFOvFW4TNIYg9Lm1Gvy+l9NlmeJ3DUKn8WH5g==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-sesv2@3.1189.0':
@@ -431,12 +597,20 @@ packages:
     resolution: {integrity: sha512-gAeM7sL4ugwLvZ57WDrZZLY7abW9aNZ8eUt7s0xusObIS+qc+FbpyFFeWa5g0LjtEd/9LPsJ1S04/TVMI3gqBg==}
     engines: {node: '>=20.0.0'}
 
+  '@aws-sdk/middleware-sdk-route53@3.972.30':
+    resolution: {integrity: sha512-fmX3D5nwquOSvg/Ona1EKC1Rv7XnTYxA7nORs58NsiLHT745OMDabifJ4xSj4SMwixTJ5XqZsFZ65BW+c43g4w==}
+    engines: {node: '>=20.0.0'}
+
   '@aws-sdk/middleware-sdk-s3@3.972.95':
     resolution: {integrity: sha512-i4UnQrMlqcYDgor/Rl0g795ONG2IbPRjH2b1g0Rr7p5WBQJ9n2tbcCRGNRk9fNqVmjk8t0uA+qW5drOP+WpNJA==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/nested-clients@3.998.7':
     resolution: {integrity: sha512-1YANVxJzu2OZaHNf5T/BtR0daiaGpoJTmA2d0dUs6U8deiDQytUC/IlZNT8uzby9PZ4QeSY7Bnv7k8WoO8bU+g==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/s3-request-presigner@3.1189.0':
+    resolution: {integrity: sha512-a3pj9+gkAVsMK9Ybg8twwRS9TctUs18juuZ58P/sGlv/XoZOUTxqBBYYzYkz7qfk2Qvjhf8Q9IxsUtlXGg0Pzg==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/signature-v4-multi-region@3.996.53':
@@ -1562,6 +1736,10 @@ packages:
     resolution: {integrity: sha512-F/1DnUGPopORZi0ni+CvrCgHQ5FyEAHRLSApuYWMmrbSwoN2Mn/7k+Gl38gJnR7yyDZk6WLXwiGod1JOWNDKGw==}
     hasBin: true
 
+  hono@4.13.24:
+    resolution: {integrity: sha512-p981GJXImXdtToFBi2P9SiopUeDDqGiFYj/J29F0bNw9QiiTS/pyU5MwA2VhJCOdg0BD9rCamVrxVSv23PxPeg==}
+    engines: {node: '>=16.9.0'}
+
   html-to-text@10.0.1:
     resolution: {integrity: sha512-GiVhRI1BatGARSCmlXWNCjDT0cWrwBWoeduLoV0WSKAgaV/wa+hUWy5LiQLUs4UwiUrE52ZCMfBGiKD87TDPrg==}
     engines: {node: '>=20.19.0'}
@@ -1959,12 +2137,35 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
+  '@aws-sdk/client-cognito-identity-provider@3.1189.0':
+    dependencies:
+      '@aws-sdk/core': 3.981.4
+      '@aws-sdk/credential-provider-node': 3.972.102
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.21.0
+      tslib: 2.9.1
+
   '@aws-sdk/client-dynamodb@3.1189.0':
     dependencies:
       '@aws-sdk/core': 3.981.4
       '@aws-sdk/credential-provider-node': 3.972.102
       '@aws-sdk/dynamodb-codec': 3.973.64
       '@aws-sdk/middleware-endpoint-discovery': 3.972.41
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.21.0
+      tslib: 2.9.1
+
+  '@aws-sdk/client-route-53@3.1189.0':
+    dependencies:
+      '@aws-sdk/core': 3.981.4
+      '@aws-sdk/credential-provider-node': 3.972.102
+      '@aws-sdk/middleware-sdk-route53': 3.972.30
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
       '@smithy/fetch-http-handler': 5.8.1
@@ -1979,6 +2180,17 @@ snapshots:
       '@aws-sdk/credential-provider-node': 3.972.102
       '@aws-sdk/middleware-sdk-s3': 3.972.95
       '@aws-sdk/signature-v4-multi-region': 3.996.53
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.21.0
+      tslib: 2.9.1
+
+  '@aws-sdk/client-ses@3.1189.0':
+    dependencies:
+      '@aws-sdk/core': 3.981.4
+      '@aws-sdk/credential-provider-node': 3.972.102
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
       '@smithy/fetch-http-handler': 5.8.1
@@ -2122,6 +2334,12 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
+  '@aws-sdk/middleware-sdk-route53@3.972.30':
+    dependencies:
+      '@aws-sdk/types': 3.975.2
+      '@smithy/types': 4.21.0
+      tslib: 2.9.1
+
   '@aws-sdk/middleware-sdk-s3@3.972.95':
     dependencies:
       '@aws-sdk/core': 3.981.4
@@ -2139,6 +2357,15 @@ snapshots:
       '@smithy/core': 3.42.0
       '@smithy/fetch-http-handler': 5.8.1
       '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.21.0
+      tslib: 2.9.1
+
+  '@aws-sdk/s3-request-presigner@3.1189.0':
+    dependencies:
+      '@aws-sdk/core': 3.981.4
+      '@aws-sdk/signature-v4-multi-region': 3.996.53
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
@@ -2867,6 +3094,8 @@ snapshots:
       resolve-pkg-maps: 1.0.0
 
   he@1.2.0: {}
+
+  hono@4.13.24: {}
 
   html-to-text@10.0.1:
     dependencies:

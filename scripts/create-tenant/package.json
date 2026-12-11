@@ -1,0 +1,22 @@
+{
+  "name": "@repo/create-tenant",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "create-tenant": "tsx src/create-tenant.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@aws-sdk/client-cognito-identity-provider": "catalog:",
+    "@aws-sdk/client-dynamodb": "catalog:",
+    "@aws-sdk/lib-dynamodb": "catalog:",
+    "@repo/domain-admin": "workspace:*",
+    "@repo/mail-store": "workspace:*"
+  },
+  "devDependencies": {
+    "@repo/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

@@ -168,3 +168,13 @@ pnpm workspace + Turborepo、`catalog:` で依存統一、oxlint/oxfmt、knip、
 - 抑制リストはテナントごと(`SUP#<address>`)。宛先が全員抑制済みなら送らない。一部だけなら除いて送り、除いた宛先を返す。SES アカウント側の抑制(BOUNCE / COMPLAINT)も Configuration Set で有効にしている。
 - `events` Lambda が Delivery / Bounce / Complaint / Reject / DeliveryDelay を適用する。永続的なバウンスと苦情は送信元テナントの抑制リストに入る。一時的なバウンスは状態を変えない。最悪の結果が勝つ(complained > bounced > rejected > delivered)。
 - 送信 API は、フェーズ 3 で API Lambda から `sendMail` を呼ぶ。
+
+## 14. 実装メモ(フェーズ 3)
+
+- API は Hono(`apps/api`)で、形は `packages/api-contract`(Zod + `ENDPOINTS`)が唯一の定義。API Gateway(HTTP API)の JWT オーソライザーが検証したクレームを Lambda が受け取る。
+- **テナントの境界**: URL のテナントに対する呼び出し者の所属(`Member`)だけで認可する。所属しないテナントは「存在しない」と同じ 404。メールボックスは `getMailbox(tenantId, mailboxId)` で引き、他テナントの ID を自分のテナントのパスに入れても 404。`member` ロールは付与されたメールボックスだけ。
+- 添付の署名付き URL は、メールボックス自身の `attachments/<tenant>/<mailbox>/` 配下のキーだけ発行する(レコードが別の場所を指していても発行しない)。
+- 送信は、メールボックスの自分のアドレスからだけ、検証済みドメインでだけ。
+- ドメイン追加は SES の ID 作成、MAIL FROM、受信ルールへの追加、Route 53 のレコード作成(管理対象ゾーン内のみ)を API が行う。管理外のドメインは必要なレコードを返す。ドメインはテナント間で一意。
+- 認証は Cognito(セルフサインアップなし、TOTP 必須、管理者の招待のみ)。最初のテナントとオーナーは `scripts/create-tenant`(`docs/ops/aws-bootstrap.md`)。
+- 既知の制約: メールボックスのアドレス重複チェックは書き込み前の確認で、同時作成の競合までは防いでいない(管理者の操作のみのため許容)。
