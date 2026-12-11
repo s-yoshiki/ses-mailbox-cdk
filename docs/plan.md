@@ -8,7 +8,7 @@
 | 項目 | 決定 |
 |---|---|
 | DNS | Route53(DKIM / MX / SPF / DMARC を CDK で自動作成) |
-| 初期デプロイ先 | AWS アカウント `678419967477`、Hosted Zone `s-yoshiki.com`(Route53)。ただし**特定ドメインに依存しない汎用設計**にする(§2.6) |
+| 初期デプロイ先 | AWS アカウント `678419967477`、リージョン `ap-northeast-1`(Web/Backend/SES 共通)、Route53 Hosted Zone `s-yoshiki.com`(ID `Z00564596Z02XW80J4W0`)。ただし**特定ドメインに依存しない汎用設計**にする(§2.6) |
 | 受信ドメイン(初期) | `mail.s-yoshiki.com` のサブドメインのみ。ルート `s-yoshiki.com` の既存 MX/SPF には触れない |
 | Web UI | `mail.s-yoshiki.com`(一般公開しない。§2.7) |
 | 利用形態 | 複数ユーザー・複数ドメインのチーム用(マルチテナント) |
@@ -152,7 +152,6 @@ pnpm workspace + Turborepo、`catalog:` で依存統一、oxlint/oxfmt、knip、
 
 ## 11. 未決事項
 
-- `s-yoshiki.com` の Hosted Zone ID(未受領)。`config/prd.json` に入れる。
-- AWS リージョン(主リージョンと SES 受信リージョン)。
+- `ap-northeast-1` が SES 受信に対応していることの再確認(フェーズ 0 の最初に AWS ドキュメントで確認。非対応の場合は Mail スタックだけ受信対応リージョンへ移し、`sesRegion` 設定で切り替える。設計上は対応済み)。
 - SES 受信リージョン。
 - 課金・プランの有無(テナントの上限だけ先に持つ)。
