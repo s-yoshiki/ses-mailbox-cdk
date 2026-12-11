@@ -1,6 +1,7 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { App } from 'aws-cdk-lib';
+import { Source } from 'aws-cdk-lib/aws-s3-deployment';
 import { parseConfig } from '../lib/mailbox/config';
 import { MailboxApplication } from '../lib/mailbox/mailbox-application';
 
@@ -20,4 +21,11 @@ const environments = Object.fromEntries(
     ]),
 );
 
-new MailboxApplication(app, 'Mbx', { environments });
+// The web app is published by the Web stack, so it has to be built first (`pnpm --filter @repo/web build`).
+const webDist = join(import.meta.dirname, '..', '..', '..', 'apps', 'web', 'dist');
+const webAssets = existsSync(join(webDist, 'index.html')) ? [Source.asset(webDist)] : undefined;
+if (!webAssets) {
+  console.warn('apps/web/dist is missing: the Certificate and Web stacks are left out');
+}
+
+new MailboxApplication(app, 'Mbx', { environments, webAssets });

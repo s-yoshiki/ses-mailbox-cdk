@@ -1,0 +1,37 @@
+import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
+import { Home } from './views/Home';
+import { MailboxPage } from './views/MailboxPage';
+import { Root } from './views/Root';
+import { SettingsPage } from './views/SettingsPage';
+
+const rootRoute = createRootRoute({ component: Root });
+
+const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: Home });
+
+export type MailboxSearch = { m?: string | undefined; compose?: 'new' | 'reply' | undefined };
+
+const mailboxRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/t/$tenantId/m/$mailboxId/$folder',
+  validateSearch: (search: Record<string, unknown>): MailboxSearch => ({
+    m: typeof search.m === 'string' ? search.m : undefined,
+    compose: search.compose === 'new' || search.compose === 'reply' ? search.compose : undefined,
+  }),
+  component: MailboxPage,
+});
+
+const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/t/$tenantId/settings/$tab',
+  component: SettingsPage,
+});
+
+export const router = createRouter({
+  routeTree: rootRoute.addChildren([homeRoute, mailboxRoute, settingsRoute]),
+});
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: typeof router;
+  }
+}

@@ -1,0 +1,20 @@
+Message-ID: <h1@example.org>
+From: Shop <shop@example.org>
+To: team@mail.example.com
+Subject: =?UTF-8?B?44GU5rOo5paH44GC44KK44GM44Go44GG?=
+Date: Tue, 01 Dec 2026 09:00:00 +0900
+MIME-Version: 1.0
+Content-Type: multipart/related; boundary="rel"
+
+--rel
+Content-Type: text/html; charset=UTF-8
+
+<html><body><h1 style="color:#c00">ご注文ありがとうございます</h1><p>ロゴ: <img alt="logo" src="cid:logo@example.org"></p><p><img alt="tracker" src="https://tracker.example/p.gif"><a href="https://example.org/order">注文を確認</a></p><script>alert(1)</script></body></html>
+--rel
+Content-Type: image/png; name="logo.png"
+Content-Transfer-Encoding: base64
+Content-ID: <logo@example.org>
+Content-Disposition: inline; filename="logo.png"
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==
+--rel--

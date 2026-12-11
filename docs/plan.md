@@ -178,3 +178,12 @@ pnpm workspace + Turborepo、`catalog:` で依存統一、oxlint/oxfmt、knip、
 - ドメイン追加は SES の ID 作成、MAIL FROM、受信ルールへの追加、Route 53 のレコード作成(管理対象ゾーン内のみ)を API が行う。管理外のドメインは必要なレコードを返す。ドメインはテナント間で一意。
 - 認証は Cognito(セルフサインアップなし、TOTP 必須、管理者の招待のみ)。最初のテナントとオーナーは `scripts/create-tenant`(`docs/ops/aws-bootstrap.md`)。
 - 既知の制約: メールボックスのアドレス重複チェックは書き込み前の確認で、同時作成の競合までは防いでいない(管理者の操作のみのため許容)。
+
+## 15. 実装メモ(フェーズ 4)
+
+- Web UI は `apps/web`(React + Vite + TanStack Router / Query)。ビルドは 1 つで、デプロイ先の設定(Cognito のドメインとクライアント ID)は `/config.json` を実行時に読む。API の呼び出しと応答の検証は `api-contract` を使う。
+- サインインは Cognito のホステッド UI(認可コード + PKCE)。ID トークンを `Authorization` に付ける。トークンは sessionStorage に置き、期限前に refresh token で更新する。
+- **HTML メール**: `sandbox`(スクリプト不可、同一オリジン不可)の iframe に `srcdoc` で表示し、メール自身の CSP で外部通信を全面禁止する(外部画像はトラッカーになるため読み込まない。埋め込み画像は `cid:` が `data:` URI になって表示される)。SPF / DKIM / DMARC に失敗したメールは警告を出す。
+- 配信は CloudFront + S3(OAC)。`/api/*` は同じオリジンで HTTP API に転送する(CORS なし)。SPA の再読み込みは CloudFront Function で `index.html` にする(エラーページ方式だと API の 403 / 404 も書き換わるため)。セキュリティヘッダー(CSP、HSTS、frame DENY、noindex)を付ける。
+- 証明書は us-east-1 の `Certificate` スタック。`apps/web/dist` が無いときは Certificate / Web スタックを作らない(先に `pnpm --filter @repo/web build`)。
+- 既知の制約: HTML メールの iframe は高さ固定(同一オリジン不可のため内容の高さを測れない)。外部画像の表示切り替えは未実装。
