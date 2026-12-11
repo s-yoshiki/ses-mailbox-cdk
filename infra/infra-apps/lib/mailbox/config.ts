@@ -25,7 +25,10 @@ const ConfigSchema = z
     mailFromSubdomain: z.string().default('bounce'),
     dmarcPolicy: z.enum(['none', 'quarantine', 'reject']).default('none'),
     site: z.object({ name: z.string().min(1) }),
+    /** Where alarms and budget notices go. Without it the alarms still exist, but nobody is told. */
     alertEmail: z.email().optional(),
+    /** A monthly cost budget in USD (needs `alertEmail`). */
+    monthlyBudgetUsd: z.number().positive().optional(),
   })
   .superRefine((config, ctx) => {
     const inZone = (name: string) =>

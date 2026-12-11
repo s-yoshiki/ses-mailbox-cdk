@@ -480,14 +480,14 @@ describe('suppressions', () => {
   });
 });
 
-describe('search', () => {
-  const hit = (messageKey = 'k1', mailboxId = 'mA'): SearchHit => ({
-    mailboxId,
-    messageKey,
-    receivedAt: '2026-12-01T00:00:00.000Z',
-    excerpt: '先月分の請求書',
-  });
+const hit = (messageKey = 'k1', mailboxId = 'mA'): SearchHit => ({
+  mailboxId,
+  messageKey,
+  receivedAt: '2026-12-01T00:00:00.000Z',
+  excerpt: '先月分の請求書',
+});
 
+describe('search', () => {
   it("searches the tenant's mailboxes and returns the messages as they are now", async () => {
     const { call, searches, hits } = await setup();
     hits.push(hit());
