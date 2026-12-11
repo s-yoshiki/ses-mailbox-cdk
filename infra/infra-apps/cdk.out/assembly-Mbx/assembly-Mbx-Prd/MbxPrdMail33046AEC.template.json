@@ -1,0 +1,205 @@
+{
+  "Resources": {
+    "ConfigurationSet3DD38186": {
+      "Type": "AWS::SES::ConfigurationSet",
+      "Properties": {
+        "ReputationOptions": {
+          "ReputationMetricsEnabled": true
+        },
+        "SendingOptions": {
+          "SendingEnabled": true
+        }
+      },
+      "Metadata": {
+        "aws:cdk:path": "Mbx/Prd/Mail/ConfigurationSet/Resource"
+      }
+    },
+    "Identitymailsyoshikicom6A393BFE": {
+      "Type": "AWS::SES::EmailIdentity",
+      "Properties": {
+        "ConfigurationSetAttributes": {
+          "ConfigurationSetName": {
+            "Ref": "ConfigurationSet3DD38186"
+          }
+        },
+        "EmailIdentity": "mail.s-yoshiki.com",
+        "MailFromAttributes": {
+          "MailFromDomain": "bounce.mail.s-yoshiki.com"
+        }
+      },
+      "Metadata": {
+        "aws:cdk:path": "Mbx/Prd/Mail/Identitymailsyoshikicom/Resource"
+      }
+    },
+    "Dkimmailsyoshikicom0158AF633": {
+      "Type": "AWS::Route53::RecordSet",
+      "Properties": {
+        "HostedZoneId": "Z00564596Z02XW80J4W0",
+        "Name": {
+          "Fn::Join": [
+            "",
+            [
+              {
+                "Fn::GetAtt": ["Identitymailsyoshikicom6A393BFE", "DkimDNSTokenName1"]
+              },
+              ".s-yoshiki.com."
+            ]
+          ]
+        },
+        "ResourceRecords": [
+          {
+            "Fn::GetAtt": ["Identitymailsyoshikicom6A393BFE", "DkimDNSTokenValue1"]
+          }
+        ],
+        "TTL": "1800",
+        "Type": "CNAME"
+      },
+      "Metadata": {
+        "aws:cdk:path": "Mbx/Prd/Mail/Dkimmailsyoshikicom0/Resource"
+      }
+    },
+    "Dkimmailsyoshikicom14E895F3E": {
+      "Type": "AWS::Route53::RecordSet",
+      "Properties": {
+        "HostedZoneId": "Z00564596Z02XW80J4W0",
+        "Name": {
+          "Fn::Join": [
+            "",
+            [
+              {
+                "Fn::GetAtt": ["Identitymailsyoshikicom6A393BFE", "DkimDNSTokenName2"]
+              },
+              ".s-yoshiki.com."
+            ]
+          ]
+        },
+        "ResourceRecords": [
+          {
+            "Fn::GetAtt": ["Identitymailsyoshikicom6A393BFE", "DkimDNSTokenValue2"]
+          }
+        ],
+        "TTL": "1800",
+        "Type": "CNAME"
+      },
+      "Metadata": {
+        "aws:cdk:path": "Mbx/Prd/Mail/Dkimmailsyoshikicom1/Resource"
+      }
+    },
+    "Dkimmailsyoshikicom2E98EEB11": {
+      "Type": "AWS::Route53::RecordSet",
+      "Properties": {
+        "HostedZoneId": "Z00564596Z02XW80J4W0",
+        "Name": {
+          "Fn::Join": [
+            "",
+            [
+              {
+                "Fn::GetAtt": ["Identitymailsyoshikicom6A393BFE", "DkimDNSTokenName3"]
+              },
+              ".s-yoshiki.com."
+            ]
+          ]
+        },
+        "ResourceRecords": [
+          {
+            "Fn::GetAtt": ["Identitymailsyoshikicom6A393BFE", "DkimDNSTokenValue3"]
+          }
+        ],
+        "TTL": "1800",
+        "Type": "CNAME"
+      },
+      "Metadata": {
+        "aws:cdk:path": "Mbx/Prd/Mail/Dkimmailsyoshikicom2/Resource"
+      }
+    },
+    "Mxmailsyoshikicom86750A05": {
+      "Type": "AWS::Route53::RecordSet",
+      "Properties": {
+        "HostedZoneId": "Z00564596Z02XW80J4W0",
+        "Name": "mail.s-yoshiki.com.",
+        "ResourceRecords": ["10 inbound-smtp.ap-northeast-1.amazonaws.com"],
+        "TTL": "1800",
+        "Type": "MX"
+      },
+      "Metadata": {
+        "aws:cdk:path": "Mbx/Prd/Mail/Mxmailsyoshikicom/Resource"
+      }
+    },
+    "MailFromMxmailsyoshikicomA9758EA6": {
+      "Type": "AWS::Route53::RecordSet",
+      "Properties": {
+        "HostedZoneId": "Z00564596Z02XW80J4W0",
+        "Name": "bounce.mail.s-yoshiki.com.",
+        "ResourceRecords": ["10 feedback-smtp.ap-northeast-1.amazonses.com"],
+        "TTL": "1800",
+        "Type": "MX"
+      },
+      "Metadata": {
+        "aws:cdk:path": "Mbx/Prd/Mail/MailFromMxmailsyoshikicom/Resource"
+      }
+    },
+    "MailFromSpfmailsyoshikicom7345FE59": {
+      "Type": "AWS::Route53::RecordSet",
+      "Properties": {
+        "HostedZoneId": "Z00564596Z02XW80J4W0",
+        "Name": "bounce.mail.s-yoshiki.com.",
+        "ResourceRecords": ["\"v=spf1 include:amazonses.com ~all\""],
+        "TTL": "1800",
+        "Type": "TXT"
+      },
+      "Metadata": {
+        "aws:cdk:path": "Mbx/Prd/Mail/MailFromSpfmailsyoshikicom/Resource"
+      }
+    },
+    "Dmarcmailsyoshikicom441E339D": {
+      "Type": "AWS::Route53::RecordSet",
+      "Properties": {
+        "HostedZoneId": "Z00564596Z02XW80J4W0",
+        "Name": "_dmarc.mail.s-yoshiki.com.",
+        "ResourceRecords": ["\"v=DMARC1; p=none\""],
+        "TTL": "1800",
+        "Type": "TXT"
+      },
+      "Metadata": {
+        "aws:cdk:path": "Mbx/Prd/Mail/Dmarcmailsyoshikicom/Resource"
+      }
+    },
+    "CDKMetadata": {
+      "Type": "AWS::CDK::Metadata",
+      "Properties": {
+        "Analytics": "v2:deflate64:H4sIAAAAAAAA/2WMvQrCMBRGn8U9vUpKEefi4ODSuktMbuX2J4HkxlZC3l1KXcTpOxwOnwR5PMFhp+ZQaDMUIz0gtaz0IBoMLnqNQs3hngIGSLWzHT2jV0zOtsii7uyfO0+KxotBy8TvtfgRWXgXGasSUm3VhA1q582abbQ+XJevvS28Uc5ZWGcQ+rB/SQmyhGrXB6LCR8s0ITTbfgCRUX850AAAAA=="
+      },
+      "Metadata": {
+        "aws:cdk:path": "Mbx/Prd/Mail/CDKMetadata/Default"
+      }
+    }
+  },
+  "Parameters": {
+    "BootstrapVersion": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "/cdk-bootstrap/hnb659fds/version",
+      "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+    }
+  },
+  "Rules": {
+    "CheckBootstrapVersion": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Not": [
+              {
+                "Fn::Contains": [
+                  ["1", "2", "3", "4", "5"],
+                  {
+                    "Ref": "BootstrapVersion"
+                  }
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+        }
+      ]
+    }
+  }
+}

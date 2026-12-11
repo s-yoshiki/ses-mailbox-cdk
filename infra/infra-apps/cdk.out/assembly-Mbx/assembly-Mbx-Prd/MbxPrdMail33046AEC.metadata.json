@@ -1,0 +1,212 @@
+{
+  "/Mbx/Prd/Mail": [
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "new MailboxEnvironment (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-environment.ts:18:5)",
+        "new MailboxApplication (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-application.ts:20:7)",
+        "<anonymous> (/home/user/ses-mailbox-cdk/infra/infra-apps/bin/mailbox.ts:20:1)",
+        "...node internals..."
+      ]
+    },
+    {
+      "type": "aws:cdk:templateFile",
+      "data": "MbxPrdMail33046AEC.template.json"
+    }
+  ],
+  "/Mbx/Prd/Mail/BootstrapVersion": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "BootstrapVersion"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "....pnpm...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/Mbx/Prd/Mail/CheckBootstrapVersion": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "CheckBootstrapVersion"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "....pnpm...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/Mbx/Prd/Mail/ConfigurationSet/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "ConfigurationSet3DD38186"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new ConfigurationSet2 in .pnpm...",
+        "new MailStack (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/stacks/mail-stack.ts:35:29)",
+        "new MailboxEnvironment (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-environment.ts:18:5)",
+        "new MailboxApplication (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-application.ts:20:7)",
+        "<anonymous> (/home/user/ses-mailbox-cdk/infra/infra-apps/bin/mailbox.ts:20:1)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Mbx/Prd/Mail/Identitymailsyoshikicom/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Identitymailsyoshikicom6A393BFE"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new EmailIdentity2 in .pnpm...",
+        "new MailStack (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/stacks/mail-stack.ts:44:24)",
+        "new MailboxEnvironment (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-environment.ts:18:5)",
+        "new MailboxApplication (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-application.ts:20:7)",
+        "<anonymous> (/home/user/ses-mailbox-cdk/infra/infra-apps/bin/mailbox.ts:20:1)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Mbx/Prd/Mail/Dkimmailsyoshikicom0/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Dkimmailsyoshikicom0158AF633"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new CnameRecord2 in .pnpm...",
+        "<anonymous> (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/stacks/mail-stack.ts:51:9)",
+        "Array.forEach (:)",
+        "new MailStack (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/stacks/mail-stack.ts:50:28)",
+        "new MailboxEnvironment (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-environment.ts:18:5)",
+        "new MailboxApplication (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-application.ts:20:7)",
+        "<anonymous> (/home/user/ses-mailbox-cdk/infra/infra-apps/bin/mailbox.ts:20:1)"
+      ]
+    }
+  ],
+  "/Mbx/Prd/Mail/Dkimmailsyoshikicom1/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Dkimmailsyoshikicom14E895F3E"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new CnameRecord2 in .pnpm...",
+        "<anonymous> (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/stacks/mail-stack.ts:51:9)",
+        "Array.forEach (:)",
+        "new MailStack (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/stacks/mail-stack.ts:50:28)",
+        "new MailboxEnvironment (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-environment.ts:18:5)",
+        "new MailboxApplication (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-application.ts:20:7)",
+        "<anonymous> (/home/user/ses-mailbox-cdk/infra/infra-apps/bin/mailbox.ts:20:1)"
+      ]
+    }
+  ],
+  "/Mbx/Prd/Mail/Dkimmailsyoshikicom2/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Dkimmailsyoshikicom2E98EEB11"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new CnameRecord2 in .pnpm...",
+        "<anonymous> (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/stacks/mail-stack.ts:51:9)",
+        "Array.forEach (:)",
+        "new MailStack (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/stacks/mail-stack.ts:50:28)",
+        "new MailboxEnvironment (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-environment.ts:18:5)",
+        "new MailboxApplication (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-application.ts:20:7)",
+        "<anonymous> (/home/user/ses-mailbox-cdk/infra/infra-apps/bin/mailbox.ts:20:1)"
+      ]
+    }
+  ],
+  "/Mbx/Prd/Mail/Mxmailsyoshikicom/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Mxmailsyoshikicom86750A05"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new MxRecord2 in .pnpm...",
+        "new MailStack (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/stacks/mail-stack.ts:59:7)",
+        "new MailboxEnvironment (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-environment.ts:18:5)",
+        "new MailboxApplication (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-application.ts:20:7)",
+        "<anonymous> (/home/user/ses-mailbox-cdk/infra/infra-apps/bin/mailbox.ts:20:1)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Mbx/Prd/Mail/MailFromMxmailsyoshikicom/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "MailFromMxmailsyoshikicomA9758EA6"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new MxRecord2 in .pnpm...",
+        "new MailStack (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/stacks/mail-stack.ts:65:7)",
+        "new MailboxEnvironment (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-environment.ts:18:5)",
+        "new MailboxApplication (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-application.ts:20:7)",
+        "<anonymous> (/home/user/ses-mailbox-cdk/infra/infra-apps/bin/mailbox.ts:20:1)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Mbx/Prd/Mail/MailFromSpfmailsyoshikicom/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "MailFromSpfmailsyoshikicom7345FE59"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new TxtRecord2 in .pnpm...",
+        "new MailStack (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/stacks/mail-stack.ts:70:7)",
+        "new MailboxEnvironment (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-environment.ts:18:5)",
+        "new MailboxApplication (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-application.ts:20:7)",
+        "<anonymous> (/home/user/ses-mailbox-cdk/infra/infra-apps/bin/mailbox.ts:20:1)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Mbx/Prd/Mail/Dmarcmailsyoshikicom/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Dmarcmailsyoshikicom441E339D"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new TxtRecord2 in .pnpm...",
+        "new MailStack (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/stacks/mail-stack.ts:75:7)",
+        "new MailboxEnvironment (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-environment.ts:18:5)",
+        "new MailboxApplication (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-application.ts:20:7)",
+        "<anonymous> (/home/user/ses-mailbox-cdk/infra/infra-apps/bin/mailbox.ts:20:1)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Mbx/Prd/Mail/CDKMetadata/Default": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "CDKMetadata"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "....pnpm...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ]
+}

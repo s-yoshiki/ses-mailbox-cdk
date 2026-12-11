@@ -5,16 +5,16 @@
 
 ## 1. 確定した前提
 
-| 項目 | 決定 |
-|---|---|
-| DNS | Route53(DKIM / MX / SPF / DMARC を CDK で自動作成) |
-| 初期デプロイ先 | AWS アカウント `678419967477`、リージョン `ap-northeast-1`(Web/Backend/SES 共通)、Route53 Hosted Zone `s-yoshiki.com`(ID `Z00564596Z02XW80J4W0`)。ただし**特定ドメインに依存しない汎用設計**にする(§2.6) |
-| 受信ドメイン(初期) | `mail.s-yoshiki.com` のサブドメインのみ。ルート `s-yoshiki.com` の既存 MX/SPF には触れない |
-| Web UI | `mail.s-yoshiki.com`(一般公開しない。§2.7) |
-| 利用形態 | 複数ユーザー・複数ドメインのチーム用(マルチテナント) |
-| UI | Web UI あり(React + Vite + TanStack Router/Query の SPA) |
-| 言語 | TypeScript(CDK / Lambda / Web) |
-| 検索 | 全文検索を初期スコープに入れる(DuckDB + Parquet、Athena は不採用) |
+| 項目               | 決定                                                                                                                                                                                                     |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DNS                | Route53(DKIM / MX / SPF / DMARC を CDK で自動作成)                                                                                                                                                       |
+| 初期デプロイ先     | AWS アカウント `678419967477`、リージョン `ap-northeast-1`(Web/Backend/SES 共通)、Route53 Hosted Zone `s-yoshiki.com`(ID `Z00564596Z02XW80J4W0`)。ただし**特定ドメインに依存しない汎用設計**にする(§2.6) |
+| 受信ドメイン(初期) | `mail.s-yoshiki.com` のサブドメインのみ。ルート `s-yoshiki.com` の既存 MX/SPF には触れない                                                                                                               |
+| Web UI             | `mail.s-yoshiki.com`(一般公開しない。§2.7)                                                                                                                                                               |
+| 利用形態           | 複数ユーザー・複数ドメインのチーム用(マルチテナント)                                                                                                                                                     |
+| UI                 | Web UI あり(React + Vite + TanStack Router/Query の SPA)                                                                                                                                                 |
+| 言語               | TypeScript(CDK / Lambda / Web)                                                                                                                                                                           |
+| 検索               | 全文検索を初期スコープに入れる(DuckDB + Parquet、Athena は不採用)                                                                                                                                        |
 
 ## 2. アーキテクチャ
 
@@ -59,18 +59,18 @@
 
 ## 3. データモデル(DynamoDB 単一テーブル)
 
-| エンティティ | PK | SK | 備考 |
-|---|---|---|---|
-| Tenant | `T#<tenant>` | `META` | 名前、プラン、上限 |
-| Domain | `T#<tenant>` | `DOMAIN#<domain>` | SES identity 状態、DKIM、MAIL FROM |
-| Mailbox | `T#<tenant>` | `MBX#<id>` | アドレス、エイリアス、catch-all、転送、自動応答 |
-| Address 逆引き | `ADDR#<address>` | `META` | 受信時に tenant/mailbox を解決(GSI 不要) |
-| Member | `T#<tenant>` | `USER#<sub>` | role: owner / admin / member、アクセス可能な mailbox |
-| User 逆引き | `USER#<sub>` | `T#<tenant>` | ログイン後の所属テナント一覧 |
-| Message | `MBX#<id>` | `MSG#<receivedAt>#<msgId>` | 件名、from/to、フラグ、判定、S3 キー、スレッド ID |
-| Thread | `MBX#<id>` | `THR#<threadId>` | 最終日時、件数、未読数 |
-| Label / Rule | `T#<tenant>` | `LBL#` / `RULE#` | ラベル、フィルタルール |
-| Suppression | `T#<tenant>` | `SUP#<address>` | バウンス/苦情で自動追加 |
+| エンティティ   | PK               | SK                         | 備考                                                 |
+| -------------- | ---------------- | -------------------------- | ---------------------------------------------------- |
+| Tenant         | `T#<tenant>`     | `META`                     | 名前、プラン、上限                                   |
+| Domain         | `T#<tenant>`     | `DOMAIN#<domain>`          | SES identity 状態、DKIM、MAIL FROM                   |
+| Mailbox        | `T#<tenant>`     | `MBX#<id>`                 | アドレス、エイリアス、catch-all、転送、自動応答      |
+| Address 逆引き | `ADDR#<address>` | `META`                     | 受信時に tenant/mailbox を解決(GSI 不要)             |
+| Member         | `T#<tenant>`     | `USER#<sub>`               | role: owner / admin / member、アクセス可能な mailbox |
+| User 逆引き    | `USER#<sub>`     | `T#<tenant>`               | ログイン後の所属テナント一覧                         |
+| Message        | `MBX#<id>`       | `MSG#<receivedAt>#<msgId>` | 件名、from/to、フラグ、判定、S3 キー、スレッド ID    |
+| Thread         | `MBX#<id>`       | `THR#<threadId>`           | 最終日時、件数、未読数                               |
+| Label / Rule   | `T#<tenant>`     | `LBL#` / `RULE#`           | ラベル、フィルタルール                               |
+| Suppression    | `T#<tenant>`     | `SUP#<address>`            | バウンス/苦情で自動追加                              |
 
 GSI: `ThreadIndex`(threadId)、`FlagIndex`(未読/スター/フォルダ別の一覧用)。TTL: ゴミ箱・迷惑メールの自動削除。
 
@@ -87,14 +87,14 @@ GSI: `ThreadIndex`(threadId)、`FlagIndex`(未読/スター/フォルダ別の�
 
 ## 5. CDK スタック(`infra/infra-apps/lib/mailbox/`)
 
-| Stack | 内容 |
-|---|---|
-| Data | S3(raw / attachments / search)、DynamoDB、KMS |
-| Mail | SES ドメイン identity(Route53 で DKIM / MAIL FROM / MX / SPF / DMARC)、Receipt Rule Set、Configuration Set、SNS/SQS/DLQ |
-| Backend | ingest / events / api / search / compaction Lambda、HTTP API、Cognito |
-| Certificate (us-east-1) | CloudFront 証明書 |
-| Web | S3 + CloudFront + DNS レコード |
-| Monitoring | アラーム(DLQ、エラー率、Bounce/Complaint 率)、ダッシュボード、月額予算 |
+| Stack                   | 内容                                                                                                                    |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Data                    | S3(raw / attachments / search)、DynamoDB、KMS                                                                           |
+| Mail                    | SES ドメイン identity(Route53 で DKIM / MAIL FROM / MX / SPF / DMARC)、Receipt Rule Set、Configuration Set、SNS/SQS/DLQ |
+| Backend                 | ingest / events / api / search / compaction Lambda、HTTP API、Cognito                                                   |
+| Certificate (us-east-1) | CloudFront 証明書                                                                                                       |
+| Web                     | S3 + CloudFront + DNS レコード                                                                                          |
+| Monitoring              | アラーム(DLQ、エラー率、Bounce/Complaint 率)、ダッシュボード、月額予算                                                  |
 
 テナント追加(ドメイン追加)は **実行時の API 操作**にする: Domain の追加で SES `CreateEmailIdentity` と Route53 レコード作成、Receipt Rule 更新を行う `domains` Lambda を Backend に置く(CDK の再デプロイを要さない)。許可ドメインは Route53 の管理対象ホストゾーンに限定する。
 
@@ -121,16 +121,16 @@ pnpm workspace + Turborepo、`catalog:` で依存統一、oxlint/oxfmt、knip、
 
 ## 8. フェーズ
 
-| # | 内容 | 完了条件 |
-|---|---|---|
-| 0 | モノレポ雛形、CI、OIDC bootstrap、ADR 初版、**DuckDB/httpfs スパイク** | `pnpm check` と `cdk synth` が通る。スパイク結果を ADR に記録 |
-| 1 | Data/Mail スタック、ingest、DLQ。単一テナントで受信 | 実メールが S3/DynamoDB/Parquet に入る |
-| 2 | 送信、events(バウンス/苦情)、抑制リスト | 送信とバウンスの反映 |
-| 3 | テナント/ドメイン/メールボックス管理、Cognito、API、権限 | API で複数テナントの分離を確認 |
-| 4 | Web UI(受信箱、閲覧、作成、返信、スレッド、管理画面) | ブラウザで送受信できる |
-| 5 | 全文検索(ILIKE → bi-gram FTS)、ラベル/フィルタ | 日本語の本文検索が動く |
-| 6 | 転送/自動応答/予約送信、Monitoring、保持期間、Runbook | 運用手順が揃う |
-| 7 | Webhook、監査ログ、担当者割り当て | 要望に応じて |
+| #   | 内容                                                                   | 完了条件                                                      |
+| --- | ---------------------------------------------------------------------- | ------------------------------------------------------------- |
+| 0   | モノレポ雛形、CI、OIDC bootstrap、ADR 初版、**DuckDB/httpfs スパイク** | `pnpm check` と `cdk synth` が通る。スパイク結果を ADR に記録 |
+| 1   | Data/Mail スタック、ingest、DLQ。単一テナントで受信                    | 実メールが S3/DynamoDB/Parquet に入る                         |
+| 2   | 送信、events(バウンス/苦情)、抑制リスト                                | 送信とバウンスの反映                                          |
+| 3   | テナント/ドメイン/メールボックス管理、Cognito、API、権限               | API で複数テナントの分離を確認                                |
+| 4   | Web UI(受信箱、閲覧、作成、返信、スレッド、管理画面)                   | ブラウザで送受信できる                                        |
+| 5   | 全文検索(ILIKE → bi-gram FTS)、ラベル/フィルタ                         | 日本語の本文検索が動く                                        |
+| 6   | 転送/自動応答/予約送信、Monitoring、保持期間、Runbook                  | 運用手順が揃う                                                |
+| 7   | Webhook、監査ログ、担当者割り当て                                      | 要望に応じて                                                  |
 
 ## 9. テスト方針
 

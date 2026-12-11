@@ -1,0 +1,121 @@
+{
+  "/Mbx/Prd/Data": [
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "new MailboxEnvironment (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-environment.ts:16:5)",
+        "new MailboxApplication (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-application.ts:20:7)",
+        "<anonymous> (/home/user/ses-mailbox-cdk/infra/infra-apps/bin/mailbox.ts:20:1)",
+        "...node internals..."
+      ]
+    },
+    {
+      "type": "aws:cdk:templateFile",
+      "data": "MbxPrdDataFA746D4E.template.json"
+    }
+  ],
+  "/Mbx/Prd/Data/BootstrapVersion": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "BootstrapVersion"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "....pnpm...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/Mbx/Prd/Data/CheckBootstrapVersion": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "CheckBootstrapVersion"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "....pnpm...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/Mbx/Prd/Data/Key/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "Key961B73FD"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new Key2 in .pnpm...",
+        "new DataStack (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/stacks/data-stack.ts:22:16)",
+        "new MailboxEnvironment (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-environment.ts:16:5)",
+        "new MailboxApplication (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-application.ts:20:7)",
+        "<anonymous> (/home/user/ses-mailbox-cdk/infra/infra-apps/bin/mailbox.ts:20:1)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Mbx/Prd/Data/MailBucket/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "MailBucketFABEC941"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new Bucket2 in .pnpm...",
+        "new DataStack (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/stacks/data-stack.ts:28:23)",
+        "new MailboxEnvironment (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-environment.ts:16:5)",
+        "new MailboxApplication (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-application.ts:20:7)",
+        "<anonymous> (/home/user/ses-mailbox-cdk/infra/infra-apps/bin/mailbox.ts:20:1)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Mbx/Prd/Data/Table/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "TableCD117FA1"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new Table2 in .pnpm...",
+        "new DataStack (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/stacks/data-stack.ts:41:18)",
+        "new MailboxEnvironment (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-environment.ts:16:5)",
+        "new MailboxApplication (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-application.ts:20:7)",
+        "<anonymous> (/home/user/ses-mailbox-cdk/infra/infra-apps/bin/mailbox.ts:20:1)",
+        "...node internals..."
+      ]
+    }
+  ],
+  "/Mbx/Prd/Data/CDKMetadata/Default": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "CDKMetadata"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "....pnpm...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/Mbx/Prd/Data/MailBucket/Policy/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "MailBucketPolicy590BB94B"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new Bucket2 in .pnpm...",
+        "new DataStack (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/stacks/data-stack.ts:28:23)",
+        "new MailboxEnvironment (/home/user/ses-mailbox-cdk/infra/infra-apps/lib/mailbox/mailbox-environment.ts:16:5)"
+      ]
+    }
+  ]
+}
