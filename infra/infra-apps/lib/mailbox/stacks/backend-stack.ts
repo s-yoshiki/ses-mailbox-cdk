@@ -1,4 +1,4 @@
-import { Duration, Stack, type StackProps } from 'aws-cdk-lib';
+import { Duration, Size, Stack, type StackProps } from 'aws-cdk-lib';
 import { HttpApi, HttpMethod } from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
@@ -6,7 +6,9 @@ import type { IUserPool, IUserPoolClient } from 'aws-cdk-lib/aws-cognito';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import type { ITable } from 'aws-cdk-lib/aws-dynamodb';
 import type { IKey } from 'aws-cdk-lib/aws-kms';
-import { Architecture, Runtime } from 'aws-cdk-lib/aws-lambda';
+import { Rule, Schedule } from 'aws-cdk-lib/aws-events';
+import { LambdaFunction } from 'aws-cdk-lib/aws-events-targets';
+import { Architecture, Code, Function as LambdaFunction_, Runtime } from 'aws-cdk-lib/aws-lambda';
 import { SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import { RetentionDays } from 'aws-cdk-lib/aws-logs';
@@ -56,6 +58,8 @@ export type BackendStackProps = StackProps & {
   ruleSetName: string;
   ruleName: string;
   mailFromSubdomain: string;
+  /** The built search Lambda (`apps/search/dist`). Without it search is left out. */
+  searchCode?: Code | undefined;
 };
 
 /** The queue-driven Lambdas: `ingest` stores each received mail, `events` applies delivery events. */
@@ -63,6 +67,8 @@ export class BackendStack extends Stack {
   readonly ingestFunction: NodejsFunction;
   readonly eventsFunction: NodejsFunction;
   readonly apiFunction: NodejsFunction;
+  readonly searchFunction: LambdaFunction_ | undefined;
+  readonly indexerFunction: LambdaFunction_ | undefined;
   readonly httpApi: HttpApi;
 
   constructor(
@@ -81,6 +87,7 @@ export class BackendStack extends Stack {
       ruleSetName,
       ruleName,
       mailFromSubdomain,
+      searchCode,
       ...props
     }: BackendStackProps,
   ) {
@@ -95,6 +102,7 @@ export class BackendStack extends Stack {
     table.grantReadWriteData(this.ingestFunction);
     mailBucket.grantRead(this.ingestFunction, 'raw/*');
     mailBucket.grantPut(this.ingestFunction, 'attachments/*');
+    mailBucket.grantPut(this.ingestFunction, 'search/pending/*');
     key.grantEncryptDecrypt(this.ingestFunction);
 
     this.ingestFunction.addEventSource(
@@ -112,6 +120,39 @@ export class BackendStack extends Stack {
       new SqsEventSource(eventsQueue, { batchSize: 10, reportBatchItemFailures: true }),
     );
 
+    // Search: DuckDB over Parquet in S3. One Lambda answers queries (only the API may call it),
+    // another turns the pending documents into Parquet every few minutes.
+    if (searchCode) {
+      const searchFunction = (id: string, handler: string, timeout: Duration) =>
+        new LambdaFunction_(this, id, {
+          code: searchCode,
+          handler: `lambda.${handler}`,
+          runtime: Runtime.NODEJS_22_X,
+          architecture: Architecture.ARM_64,
+          memorySize: 1769,
+          ephemeralStorageSize: Size.gibibytes(1),
+          timeout,
+          environment: { NODE_OPTIONS: '--enable-source-maps', MAIL_BUCKET: mailBucket.bucketName },
+          logRetention: RetentionDays.ONE_MONTH,
+        });
+      this.searchFunction = searchFunction('Search', 'searchHandler', Duration.seconds(25));
+      mailBucket.grantRead(this.searchFunction, 'search/data/*');
+      key.grantDecrypt(this.searchFunction);
+
+      this.indexerFunction = searchFunction('Indexer', 'indexerHandler', Duration.minutes(4));
+      mailBucket.grantRead(this.indexerFunction, 'search/*');
+      mailBucket.grantPut(this.indexerFunction, 'search/data/*');
+      mailBucket.grantDelete(this.indexerFunction, 'search/*');
+      key.grantEncryptDecrypt(this.indexerFunction);
+      new Rule(this, 'IndexerSchedule', {
+        schedule: Schedule.rate(Duration.minutes(5)),
+        targets: [new LambdaFunction(this.indexerFunction, { retryAttempts: 0 })],
+      });
+    } else {
+      this.searchFunction = undefined;
+      this.indexerFunction = undefined;
+    }
+
     this.apiFunction = appFunction(this, 'Api', {
       app: 'api',
       timeout: Duration.seconds(29),
@@ -126,12 +167,15 @@ export class BackendStack extends Stack {
         RULE_SET: ruleSetName,
         RULE_NAME: ruleName,
         MAIL_FROM_SUBDOMAIN: mailFromSubdomain,
+        ...(this.searchFunction ? { SEARCH_FUNCTION: this.searchFunction.functionName } : {}),
       },
     });
+    this.searchFunction?.grantInvoke(this.apiFunction);
     table.grantReadWriteData(this.apiFunction);
     mailBucket.grantRead(this.apiFunction, 'raw/*');
     mailBucket.grantRead(this.apiFunction, 'attachments/*');
     mailBucket.grantReadWrite(this.apiFunction, 'sent/*');
+    mailBucket.grantPut(this.apiFunction, 'search/pending/*');
     key.grantEncryptDecrypt(this.apiFunction);
 
     const partition = this.partition;

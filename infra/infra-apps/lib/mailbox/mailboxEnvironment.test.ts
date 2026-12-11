@@ -1,5 +1,6 @@
 import { App, type Stack } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
+import { Code } from 'aws-cdk-lib/aws-lambda';
 import { Source } from 'aws-cdk-lib/aws-s3-deployment';
 import { describe, expect, it } from 'vitest';
 import { parseConfig } from './config';
@@ -199,5 +200,47 @@ describe('MailboxEnvironment', () => {
   it('leaves the web stacks out until the app is built', () => {
     const bare = new MailboxEnvironment(new App(), 'Bare', { config });
     expect(bare.synth().stacks.map((stack) => stack.stackName)).not.toContain('Bare-Web');
+  });
+
+  describe('search', () => {
+    const withSearch = new MailboxEnvironment(new App(), 'Search', {
+      config,
+      searchCode: Code.fromInline('exports.handler = async () => ({})'),
+    });
+    const template = Template.fromStack(withSearch.node.findChild('Backend') as Stack);
+
+    it('has a search Lambda and a scheduled indexer, with room for DuckDB', () => {
+      template.hasResourceProperties('AWS::Lambda::Function', {
+        Handler: 'lambda.searchHandler',
+        Architectures: ['arm64'],
+        MemorySize: 1769,
+        EphemeralStorage: { Size: 1024 },
+      });
+      template.hasResourceProperties('AWS::Lambda::Function', { Handler: 'lambda.indexerHandler' });
+      template.hasResourceProperties('AWS::Events::Rule', {
+        ScheduleExpression: 'rate(5 minutes)',
+      });
+    });
+
+    it('lets only the API function invoke the search Lambda, and points it there', () => {
+      const policies = JSON.stringify(template.findResources('AWS::IAM::Policy'));
+      expect(policies).toContain('lambda:InvokeFunction');
+      const functions = Object.values(template.findResources('AWS::Lambda::Function'));
+      const api = functions.find(
+        (fn) => fn.Properties.Environment?.Variables?.USER_POOL_ID !== undefined,
+      );
+      expect(api?.Properties.Environment.Variables.SEARCH_FUNCTION).toBeDefined();
+      template.resourcePropertiesCountIs(
+        'AWS::Lambda::Permission',
+        { Action: 'lambda:InvokeFunction', Principal: 'apigateway.amazonaws.com' },
+        1,
+      );
+    });
+
+    it('is left out when the search app is not built', () => {
+      const bare = new MailboxEnvironment(new App(), 'NoSearch', { config });
+      const backend = Template.fromStack(bare.node.findChild('Backend') as Stack);
+      backend.resourceCountIs('AWS::Events::Rule', 0);
+    });
   });
 });

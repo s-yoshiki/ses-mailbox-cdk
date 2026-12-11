@@ -1,4 +1,5 @@
 import { Stage, type StageProps } from 'aws-cdk-lib';
+import type { Code } from 'aws-cdk-lib/aws-lambda';
 import type { ISource } from 'aws-cdk-lib/aws-s3-deployment';
 import type { Construct } from 'constructs';
 import type { Config } from './config';
@@ -8,6 +9,7 @@ export type MailboxApplicationProps = StageProps & {
   /** The deployments by their short name (`prd`, ...). */
   environments: Record<string, Config>;
   webAssets?: ISource[] | undefined;
+  searchCode?: Code | undefined;
 };
 
 /**
@@ -18,7 +20,7 @@ export class MailboxApplication extends Stage {
   constructor(
     scope: Construct,
     id: string,
-    { environments, webAssets, ...props }: MailboxApplicationProps,
+    { environments, webAssets, searchCode, ...props }: MailboxApplicationProps,
   ) {
     super(scope, id, props);
 
@@ -26,6 +28,7 @@ export class MailboxApplication extends Stage {
       new MailboxEnvironment(this, name.charAt(0).toUpperCase() + name.slice(1), {
         config,
         webAssets,
+        searchCode,
       });
     }
   }

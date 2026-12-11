@@ -10,4 +10,5 @@ export const keys = {
     ['message', tenantId, mailboxId, id] as const,
   thread: (tenantId: string, mailboxId: string, threadId: string) =>
     ['thread', tenantId, mailboxId, threadId] as const,
+  search: (tenantId: string, q: string) => ['search', tenantId, q] as const,
 };
