@@ -20,5 +20,9 @@ export const keys = {
     sk: `SUP#${address}`,
   }),
   sent: (sesMessageId: string) => ({ pk: `SENT#${sesMessageId}`, sk: 'META' }),
+  member: (tenantId: string, userId: string) => ({ pk: `T#${tenantId}`, sk: `USER#${userId}` }),
+  userTenant: (userId: string, tenantId: string) => ({ pk: `USER#${userId}`, sk: `T#${tenantId}` }),
+  domain: (tenantId: string, domain: string) => ({ pk: `T#${tenantId}`, sk: `DOMAIN#${domain}` }),
+  domainOwner: (domain: string) => ({ pk: `DOMAIN#${domain}`, sk: 'META' }),
   folder: (mailboxId: string, folder: Folder) => `MBX#${mailboxId}#${folder}`,
 };

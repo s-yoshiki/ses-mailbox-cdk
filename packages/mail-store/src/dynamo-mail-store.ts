@@ -1,6 +1,10 @@
-import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
+import {
+  ConditionalCheckFailedException,
+  TransactionCanceledException,
+} from '@aws-sdk/client-dynamodb';
 import {
   BatchGetCommand,
+  TransactWriteCommand,
   DeleteCommand,
   DynamoDBDocumentClient,
   GetCommand,
@@ -13,12 +17,16 @@ import type { MailStore } from './mail-store';
 import type {
   AddressRoute,
   DeliveryStatus,
+  DomainRecord,
   Folder,
   MailboxRecord,
+  Member,
   Message,
+  MessagePatch,
   Page,
   SentRef,
   Suppression,
+  Tenant,
   ThreadSummary,
 } from './types';
 
@@ -208,6 +216,10 @@ export class DynamoMailStore implements MailStore {
     );
   }
 
+  async listSuppressions(tenantId: string): Promise<Suppression[]> {
+    return (await this.queryPrefix(`T#${tenantId}`, 'SUP#')) as Suppression[];
+  }
+
   async linkSent(sesMessageId: string, ref: SentRef): Promise<void> {
     await this.db.send(
       new PutCommand({
@@ -247,4 +259,205 @@ export class DynamoMailStore implements MailStore {
       }),
     );
   }
+
+  async putTenant(tenant: Tenant): Promise<void> {
+    await this.db.send(
+      new PutCommand({
+        TableName: this.table,
+        Item: { ...keys.tenant(tenant.tenantId), ...tenant },
+      }),
+    );
+  }
+
+  async getTenant(tenantId: string): Promise<Tenant | undefined> {
+    const { Item } = await this.db.send(
+      new GetCommand({ TableName: this.table, Key: keys.tenant(tenantId) }),
+    );
+    return Item as Tenant | undefined;
+  }
+
+  async putMember(member: Member): Promise<void> {
+    await this.db.send(
+      new TransactWriteCommand({
+        TransactItems: [
+          {
+            Put: {
+              TableName: this.table,
+              Item: { ...keys.member(member.tenantId, member.userId), ...member },
+            },
+          },
+          {
+            Put: {
+              TableName: this.table,
+              Item: { ...keys.userTenant(member.userId, member.tenantId), ...member },
+            },
+          },
+        ],
+      }),
+    );
+  }
+
+  async getMember(tenantId: string, userId: string): Promise<Member | undefined> {
+    const { Item } = await this.db.send(
+      new GetCommand({ TableName: this.table, Key: keys.member(tenantId, userId) }),
+    );
+    return Item ? toMember(Item) : undefined;
+  }
+
+  async listMembers(tenantId: string): Promise<Member[]> {
+    return (await this.queryPrefix(`T#${tenantId}`, 'USER#')).map(toMember);
+  }
+
+  async listMembershipsOfUser(userId: string): Promise<Member[]> {
+    return (await this.queryPrefix(`USER#${userId}`, 'T#')).map(toMember);
+  }
+
+  async removeMember(tenantId: string, userId: string): Promise<void> {
+    await this.db.send(
+      new TransactWriteCommand({
+        TransactItems: [
+          { Delete: { TableName: this.table, Key: keys.member(tenantId, userId) } },
+          { Delete: { TableName: this.table, Key: keys.userTenant(userId, tenantId) } },
+        ],
+      }),
+    );
+  }
+
+  async claimDomain(domain: DomainRecord): Promise<boolean> {
+    try {
+      await this.db.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Put: {
+                TableName: this.table,
+                Item: { ...keys.domainOwner(domain.domain), tenantId: domain.tenantId },
+                ConditionExpression: 'attribute_not_exists(pk)',
+              },
+            },
+            {
+              Put: {
+                TableName: this.table,
+                Item: { ...keys.domain(domain.tenantId, domain.domain), ...domain },
+              },
+            },
+          ],
+        }),
+      );
+      return true;
+    } catch (error) {
+      if (error instanceof TransactionCanceledException) return false;
+      throw error;
+    }
+  }
+
+  async getDomain(tenantId: string, domain: string): Promise<DomainRecord | undefined> {
+    const { Item } = await this.db.send(
+      new GetCommand({ TableName: this.table, Key: keys.domain(tenantId, domain) }),
+    );
+    return Item as DomainRecord | undefined;
+  }
+
+  async listDomains(tenantId: string): Promise<DomainRecord[]> {
+    return (await this.queryPrefix(`T#${tenantId}`, 'DOMAIN#')) as DomainRecord[];
+  }
+
+  async findDomainOwner(domain: string): Promise<string | undefined> {
+    const { Item } = await this.db.send(
+      new GetCommand({ TableName: this.table, Key: keys.domainOwner(domain) }),
+    );
+    return Item?.tenantId as string | undefined;
+  }
+
+  async setDomainStatus(tenantId: string, domain: string, status: DomainRecord['status']) {
+    await this.db.send(
+      new UpdateCommand({
+        TableName: this.table,
+        Key: keys.domain(tenantId, domain),
+        UpdateExpression: 'SET #status = :status',
+        ConditionExpression: 'attribute_exists(pk)',
+        ExpressionAttributeNames: { '#status': 'status' },
+        ExpressionAttributeValues: { ':status': status },
+      }),
+    );
+  }
+
+  async listMailboxes(tenantId: string): Promise<MailboxRecord[]> {
+    return (await this.queryPrefix(`T#${tenantId}`, 'MBX#')) as MailboxRecord[];
+  }
+
+  async updateMessage(
+    mailboxId: string,
+    receivedAt: string,
+    messageKey: string,
+    patch: MessagePatch,
+  ): Promise<Message | undefined> {
+    const current = await this.getMessage(mailboxId, receivedAt, messageKey);
+    if (!current) return undefined;
+
+    const sets: string[] = [];
+    const values: Record<string, unknown> = {};
+    const names: Record<string, string> = {};
+    const set = (field: string, value: unknown) => {
+      sets.push(`#${field} = :${field}`);
+      names[`#${field}`] = field;
+      values[`:${field}`] = value;
+    };
+    if (patch.read !== undefined) set('read', patch.read);
+    if (patch.starred !== undefined) set('starred', patch.starred);
+    if (patch.labels !== undefined) set('labels', patch.labels);
+    if (patch.folder !== undefined) {
+      set('folder', patch.folder);
+      set('folderKey', keys.folder(mailboxId, patch.folder));
+    }
+    if (sets.length === 0) return current;
+
+    await this.db.send(
+      new UpdateCommand({
+        TableName: this.table,
+        Key: keys.message(mailboxId, receivedAt, messageKey),
+        UpdateExpression: `SET ${sets.join(', ')}`,
+        ConditionExpression: 'attribute_exists(pk)',
+        ExpressionAttributeNames: names,
+        ExpressionAttributeValues: values,
+      }),
+    );
+    if (patch.read !== undefined && patch.read !== current.read) {
+      await this.db.send(
+        new UpdateCommand({
+          TableName: this.table,
+          Key: keys.thread(mailboxId, current.threadId),
+          UpdateExpression: 'ADD unread :delta',
+          ExpressionAttributeValues: { ':delta': patch.read ? -1 : 1 },
+        }),
+      );
+    }
+    return { ...current, ...patch, labels: patch.labels ?? current.labels } as Message;
+  }
+
+  private async queryPrefix(pk: string, prefix: string): Promise<Item[]> {
+    const items: Item[] = [];
+    let ExclusiveStartKey: Item | undefined;
+    do {
+      const result = await this.db.send(
+        new QueryCommand({
+          TableName: this.table,
+          KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)',
+          ExpressionAttributeValues: { ':pk': pk, ':prefix': prefix },
+          ExclusiveStartKey,
+        }),
+      );
+      items.push(...(result.Items ?? []));
+      ExclusiveStartKey = result.LastEvaluatedKey;
+    } while (ExclusiveStartKey);
+    return items;
+  }
 }
+
+const toMember = (item: Item): Member => ({
+  tenantId: item.tenantId as string,
+  userId: item.userId as string,
+  email: item.email as string,
+  role: item.role as Member['role'],
+  mailboxIds: (item.mailboxIds as string[] | undefined) ?? [],
+});

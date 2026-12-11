@@ -64,6 +64,9 @@ export type MailStackProps = StackProps & {
 export class MailStack extends Stack {
   readonly configurationSet: ConfigurationSet;
   /** Receipt notifications, one per stored mail. */
+  readonly ruleSet: ReceiptRuleSet;
+  /** The rule that stores mail. Domains are added to its recipients at run time. */
+  readonly ruleName = 'Store';
   readonly ingestQueue: Queue;
   readonly ingestDeadLetterQueue: Queue;
   /** Delivery events (delivery, bounce, complaint, reject, delay) of the mail sent with the configuration set. */
@@ -162,10 +165,10 @@ export class MailStack extends Stack {
     });
 
     // Only one rule set is active per region.
-    const ruleSet = new ReceiptRuleSet(this, 'RuleSet', {
+    const ruleSet = (this.ruleSet = new ReceiptRuleSet(this, 'RuleSet', {
       receiptRuleSetName: 'mailbox',
       dropSpam: false,
-    });
+    }));
     // CloudFormation cannot activate a rule set, so a custom resource does. On delete it
     // deactivates, which the rule set needs before it can be removed.
     const activation = new AwsCustomResource(this, 'ActivateRuleSet', {
@@ -179,6 +182,7 @@ export class MailStack extends Stack {
     activation.node.addDependency(ruleSet);
 
     ruleSet.addRule('Store', {
+      receiptRuleName: this.ruleName,
       recipients: domains,
       enabled: true,
       scanEnabled: true,
