@@ -8,6 +8,7 @@
 | 項目 | 決定 |
 |---|---|
 | DNS | Route53(DKIM / MX / SPF / DMARC を CDK で自動作成) |
+| 初期デプロイ先ドメイン | `s-yoshiki.com`(Web UI は `mail.s-yoshiki.com` 想定)。ただし**特定ドメインに依存しない汎用設計**にする(§2.6) |
 | 利用形態 | 複数ユーザー・複数ドメインのチーム用(マルチテナント) |
 | UI | Web UI あり(React + Vite + TanStack Router/Query の SPA) |
 | 言語 | TypeScript(CDK / Lambda / Web) |
@@ -39,6 +40,13 @@
 3. **マルチテナント**: 1 つの Receipt Rule Set に、ドメイン/アドレスごとのルールを置き、受信先アドレスから tenant を解決する(`ingest` が DynamoDB の `ADDRESS#` を引く)。S3 キーと Parquet パーティションに tenantId を含め、IAM ではなくアプリ層で境界を守る(API は必ず tenantId を JWT 由来の所属から導出し、リクエストの値を信用しない)。
 4. **Region**: SES 受信は対応リージョンが限られるため、構築前に最新の対応表を確認する。主リージョンが非対応なら Mail スタックだけ別リージョンに置き、S3 は受信リージョンに作る。
 5. **環境は prd のみ**(npb-analysis ADR 0040 の方針)。ただし `environments` を yagip 形式にして、別ドメインの dev を足せる構造にする。
+
+6. **汎用性(ドメイン非依存)**: ドメイン名・Hosted Zone・アカウント・リージョンはコードに埋め込まず、`infra/infra-apps/config/<env>.json`(Zod で検証)から Stage に渡す。
+   - 設定項目: `account` / `region` / `sesRegion`、`webDomain`(例 `mail.s-yoshiki.com`)、`hostedZone`(Route53 の zoneName と zoneId)、`mailFromSubdomain`、`bootstrapDomains[]`(初期テナントの受信ドメイン)、`dmarcPolicy`。
+   - `s-yoshiki.com` は `config/prd.json` の値の 1 つにすぎず、別ドメイン・別アカウントへは設定ファイルの差し替えだけで移せる(コード変更なし)。
+   - 受信ドメインは Web UI のドメイン追加(§5 の実行時操作)でも増やせる。管理対象は「この基盤が操作を許された Hosted Zone」のリストで制限し、外部管理 DNS のドメインは必要なレコードを画面に表示して手動登録できるようにする。
+   - 送信元 MAIL FROM、Cognito のメール送信元、CloudFront の証明書も、設定のドメインから導出する。
+   - アプリ内の文言・サイト名・ロゴは `site` 設定(name, logo)に外出しし、固有名をハードコードしない。
 
 ## 3. データモデル(DynamoDB 単一テーブル)
 
@@ -135,6 +143,7 @@ pnpm workspace + Turborepo、`catalog:` で依存統一、oxlint/oxfmt、knip、
 
 ## 11. 未決事項
 
-- ドメイン/ホストゾーン/AWS アカウントの具体値(`infra/` の定数に入れる)。
+- `s-yoshiki.com` の Hosted Zone ID と AWS アカウント ID、Web の公開名(`mail.s-yoshiki.com` で良いか)。`config/prd.json` に入れる。
+- `s-yoshiki.com` の既存 MX/SPF との衝突(既に別メールサービスを使っている場合、ルートドメインの MX は置き換えない。受信は `mail.s-yoshiki.com` などのサブドメインから始める選択肢がある)。
 - SES 受信リージョン。
 - 課金・プランの有無(テナントの上限だけ先に持つ)。
