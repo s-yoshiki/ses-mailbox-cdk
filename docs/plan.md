@@ -1,0 +1,140 @@
+# 実装計画: SES メールボックス (サーバレス / AWS CDK / TypeScript)
+
+- Status: Draft (確定済みの前提を反映)
+- 参考: `s-yoshiki/yagip`(モノレポ・CDK Stage・OIDC)、`s-yoshiki/npb-analysis`(DuckDB + Parquet、prd のみ運用)
+
+## 1. 確定した前提
+
+| 項目 | 決定 |
+|---|---|
+| DNS | Route53(DKIM / MX / SPF / DMARC を CDK で自動作成) |
+| 利用形態 | 複数ユーザー・複数ドメインのチーム用(マルチテナント) |
+| UI | Web UI あり(React + Vite + TanStack Router/Query の SPA) |
+| 言語 | TypeScript(CDK / Lambda / Web) |
+| 検索 | 全文検索を初期スコープに入れる(DuckDB + Parquet、Athena は不採用) |
+
+## 2. アーキテクチャ
+
+```
+[受信]
+ Internet → SES Receipt Rule → S3 raw/<tenant>/<messageId> (SSE-KMS, 正本)
+                             → SNS → SQS(+DLQ) → ingest Lambda
+ ingest: MIME 解析 → 添付を S3 へ → SPF/DKIM/DMARC/spam/virus 判定を取得
+         → スレッド解決 → DynamoDB(メタデータ) → 検索用 Parquet(追記)
+[送信]
+ Web → API(Hono on Lambda, HTTP API) → SES v2 SendEmail(Raw)
+ SES Configuration Set → Event Destination → SNS → SQS → events Lambda
+   (Delivery/Bounce/Complaint/Reject → DynamoDB 更新、抑制リスト登録)
+[検索]
+ compaction Lambda(日次): Parquet を tenant/日付単位にまとめ、FTS インデックスを再構築
+ search Lambda: DuckDB が S3 上の Parquet / インデックスを参照
+[認証]
+ Cognito User Pool(Hosted UI) → JWT → API。テナント所属・権限は DynamoDB で解決
+```
+
+### 設計判断
+
+1. **正本は S3 の生 MIME**。DynamoDB・Parquet・検索インデックスはすべて再生成可能な派生物。`reindex` スクリプトで S3 から作り直せる。
+2. **受信は SQS 経由で非同期**。冪等キーは SES の messageId、失敗は DLQ + アラーム。
+3. **マルチテナント**: 1 つの Receipt Rule Set に、ドメイン/アドレスごとのルールを置き、受信先アドレスから tenant を解決する(`ingest` が DynamoDB の `ADDRESS#` を引く)。S3 キーと Parquet パーティションに tenantId を含め、IAM ではなくアプリ層で境界を守る(API は必ず tenantId を JWT 由来の所属から導出し、リクエストの値を信用しない)。
+4. **Region**: SES 受信は対応リージョンが限られるため、構築前に最新の対応表を確認する。主リージョンが非対応なら Mail スタックだけ別リージョンに置き、S3 は受信リージョンに作る。
+5. **環境は prd のみ**(npb-analysis ADR 0040 の方針)。ただし `environments` を yagip 形式にして、別ドメインの dev を足せる構造にする。
+
+## 3. データモデル(DynamoDB 単一テーブル)
+
+| エンティティ | PK | SK | 備考 |
+|---|---|---|---|
+| Tenant | `T#<tenant>` | `META` | 名前、プラン、上限 |
+| Domain | `T#<tenant>` | `DOMAIN#<domain>` | SES identity 状態、DKIM、MAIL FROM |
+| Mailbox | `T#<tenant>` | `MBX#<id>` | アドレス、エイリアス、catch-all、転送、自動応答 |
+| Address 逆引き | `ADDR#<address>` | `META` | 受信時に tenant/mailbox を解決(GSI 不要) |
+| Member | `T#<tenant>` | `USER#<sub>` | role: owner / admin / member、アクセス可能な mailbox |
+| User 逆引き | `USER#<sub>` | `T#<tenant>` | ログイン後の所属テナント一覧 |
+| Message | `MBX#<id>` | `MSG#<receivedAt>#<msgId>` | 件名、from/to、フラグ、判定、S3 キー、スレッド ID |
+| Thread | `MBX#<id>` | `THR#<threadId>` | 最終日時、件数、未読数 |
+| Label / Rule | `T#<tenant>` | `LBL#` / `RULE#` | ラベル、フィルタルール |
+| Suppression | `T#<tenant>` | `SUP#<address>` | バウンス/苦情で自動追加 |
+
+GSI: `ThreadIndex`(threadId)、`FlagIndex`(未読/スター/フォルダ別の一覧用)。TTL: ゴミ箱・迷惑メールの自動削除。
+
+## 4. 全文検索(DuckDB + Parquet)
+
+- **書き込み**: `ingest` が 1 通 1 行の Parquet(小)を `search/tenant=<t>/dt=YYYY-MM-DD/part-*.parquet` に追記。列は messageId, mailboxId, 日時, from, to, subject, body_text, 添付名, `body_tokens`。
+- **日本語**: DuckDB の FTS は日本語の分かち書きに対応しないため、`body_tokens` に **文字 bi-gram** を保存し、`stemmer='none'` で FTS を構築する(クエリ側も同じ bi-gram に変換)。
+- **段階導入**:
+  1. まず `ILIKE` + tenant/日付パーティションの絞り込み(数万通まで実用的)。
+  2. 検索レイテンシが問題になった時点で、日次 compaction が tenant ごとに `fts.duckdb`(派生物)を S3 に再構築し、search Lambda が `/tmp` にキャッシュして参照。
+- **検索 Lambda**: arm64、メモリ 1,769MB(1 vCPU)、`threads=1`(ADR 0037 に倣う)。DuckDB 本体は zip に同梱し、`httpfs` も同梱して実行時に拡張を取得しない。利用者から生 SQL は受けず、条件(送信者、期間、ラベル、添付有無、キーワード)から組み立てる。
+- **認可**: 検索条件には必ず `tenant = ?` と、ユーザーがアクセス可能な `mailboxId IN (...)` をサーバー側で付与する。
+- **事前スパイク(フェーズ 0)**: Lambda 上で同梱 `httpfs` による S3 Parquet 読み取りが動くか、コールドスタートの実測、`COPY ... TO` による S3 への書き出し。
+
+## 5. CDK スタック(`infra/infra-apps/lib/mailbox/`)
+
+| Stack | 内容 |
+|---|---|
+| Data | S3(raw / attachments / search)、DynamoDB、KMS |
+| Mail | SES ドメイン identity(Route53 で DKIM / MAIL FROM / MX / SPF / DMARC)、Receipt Rule Set、Configuration Set、SNS/SQS/DLQ |
+| Backend | ingest / events / api / search / compaction Lambda、HTTP API、Cognito |
+| Certificate (us-east-1) | CloudFront 証明書 |
+| Web | S3 + CloudFront + DNS レコード |
+| Monitoring | アラーム(DLQ、エラー率、Bounce/Complaint 率)、ダッシュボード、月額予算 |
+
+テナント追加(ドメイン追加)は **実行時の API 操作**にする: Domain の追加で SES `CreateEmailIdentity` と Route53 レコード作成、Receipt Rule 更新を行う `domains` Lambda を Backend に置く(CDK の再デプロイを要さない)。許可ドメインは Route53 の管理対象ホストゾーンに限定する。
+
+## 6. リポジトリ構成(yagip 踏襲)
+
+```
+apps/{api,ingest,events,search,web}
+packages/{api-contract,api-scenarios,mail-core,mail-store,search,email,lambda-secrets,ui}
+infra/{infra-apps,infra-bootstrap}      # bootstrap: GitHub OIDC ロール(管理者が 1 度だけ実行)
+configs/{oxlint,oxfmt,tsconfig}  scripts/  docs/{adr,agents,ops}
+```
+
+pnpm workspace + Turborepo、`catalog:` で依存統一、oxlint/oxfmt、knip、vitest、Dependabot、`AGENTS.md` + `CLAUDE.md`(AGENTS.md への参照)。API の形は `api-contract`(Zod + ENDPOINTS)が唯一の定義で、`api-scenarios` を実 API とモックの両方に流す。
+
+## 7. 関連機能
+
+**必須**: バウンス/苦情処理と抑制リスト、DKIM/SPF/DMARC の自動設定と受信認証結果の表示、スパム/ウイルス判定と迷惑メール振り分け、添付の署名付き URL、DLQ とアラーム、KMS 暗号化・最小権限 IAM・CloudTrail。
+
+**チーム向け**: テナント/メンバー招待(Cognito)、ロール(owner/admin/member)、共有メールボックス、メール単位の担当者割り当てと内部コメント、監査ログ(誰がいつ閲覧・送信したか)、テナントごとの送信上限。
+
+**利便性**: スレッド表示、返信/転送、エイリアス/キャッチオール、自動転送、自動応答、ラベル、フィルタルール、下書き、予約送信、署名、送信テンプレート、保持期間ポリシー、Webhook/API キー。
+
+**後回し**: IMAP/SMTP 互換、DMARC レポート集計、E2E 暗号化。
+
+## 8. フェーズ
+
+| # | 内容 | 完了条件 |
+|---|---|---|
+| 0 | モノレポ雛形、CI、OIDC bootstrap、ADR 初版、**DuckDB/httpfs スパイク** | `pnpm check` と `cdk synth` が通る。スパイク結果を ADR に記録 |
+| 1 | Data/Mail スタック、ingest、DLQ。単一テナントで受信 | 実メールが S3/DynamoDB/Parquet に入る |
+| 2 | 送信、events(バウンス/苦情)、抑制リスト | 送信とバウンスの反映 |
+| 3 | テナント/ドメイン/メールボックス管理、Cognito、API、権限 | API で複数テナントの分離を確認 |
+| 4 | Web UI(受信箱、閲覧、作成、返信、スレッド、管理画面) | ブラウザで送受信できる |
+| 5 | 全文検索(ILIKE → bi-gram FTS)、ラベル/フィルタ | 日本語の本文検索が動く |
+| 6 | 転送/自動応答/予約送信、Monitoring、保持期間、Runbook | 運用手順が揃う |
+| 7 | Webhook、監査ログ、担当者割り当て | 要望に応じて |
+
+## 9. テスト方針
+
+- `mail-core`: `.eml` fixture(日本語、添付、multipart、ISO-2022-JP、不正ヘッダ)で単体テスト。
+- `mail-store` / API: テナント分離テストを必須にする(別テナントのデータが読めない・検索に出ない)。
+- `search`: 小さな Parquet を作って検証する(ADR 0037 の方針)。
+- CDK: `aws-cdk-lib/assertions`。
+- 送信: SES シミュレーター(`success@` / `bounce@` / `complaint@simulator.amazonses.com`)。
+- 受信: S3 に `.eml` を置いて ingest を起動する `scripts/` と、実ドメインでの手動確認。
+
+## 10. 前提・リスク
+
+- SES 受信の対応リージョン(構築前に最新を確認)。
+- 本番送信にはサンドボックス解除申請が必要(人手)。早めに申請する。
+- メッセージサイズ上限 40MB。巨大添付は ingest のメモリ/タイムアウトに注意(ストリーム処理)。
+- テナント追加を実行時にする分、`domains` Lambda の権限(SES/Route53)が強い。対象リソースを ARN で絞る。
+- DuckDB zip は約 100MB。Lambda の 250MB 上限に収まる見込みだが、スパイクで実測する。
+- 追記型 Parquet は小ファイルが増える。日次 compaction が前提。
+
+## 11. 未決事項
+
+- ドメイン/ホストゾーン/AWS アカウントの具体値(`infra/` の定数に入れる)。
+- SES 受信リージョン。
+- 課金・プランの有無(テナントの上限だけ先に持つ)。
