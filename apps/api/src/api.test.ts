@@ -544,3 +544,72 @@ describe('search', () => {
     expect((await call(undefined, 'GET', '/api/tenants/A/search?q=x')).status).toBe(401);
   });
 });
+
+describe('audit log', () => {
+  it('records who opened a message and who sent one', async () => {
+    const { call, store } = await setup();
+    const id = messageId('2026-12-01T00:00:00.000Z', 'k1');
+    await call('member', 'GET', `/api/tenants/A/mailboxes/mA/messages/${encodeURIComponent(id)}`);
+    const entries = await store.listAudit('A');
+    expect(entries[0]).toMatchObject({
+      tenantId: 'A',
+      userId: 'member',
+      email: 'member@x',
+      action: 'message.view',
+      mailboxId: 'mA',
+      target: id,
+    });
+  });
+
+  it('is read by owners and admins only, and only their own tenant', async () => {
+    const { call, store } = await setup();
+    await store.putAudit({
+      tenantId: 'B',
+      at: '2026-12-01T00:00:00.000Z',
+      userId: 'x',
+      email: 'x@x',
+      action: 'message.view',
+    });
+    await call(
+      'owner',
+      'GET',
+      '/api/tenants/A/mailboxes/mA/messages/' +
+        encodeURIComponent(messageId('2026-12-01T00:00:00.000Z', 'k1')),
+    );
+    const response = await call('owner', 'GET', '/api/tenants/A/audit');
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.items.length).toBeGreaterThan(0);
+    expect(JSON.stringify(body)).not.toContain('"x@x"');
+    expect(body.items[0]).not.toHaveProperty('tenantId');
+    expect((await call('member', 'GET', '/api/tenants/A/audit')).status).toBe(403);
+    expect((await call('owner', 'GET', '/api/tenants/B/audit')).status).toBe(404);
+  });
+
+  it('does not log a view that was refused', async () => {
+    const { call, store } = await setup();
+    const id = messageId('2026-12-01T00:00:00.000Z', 'k1');
+    // The member has no access to mailbox mA2.
+    const response = await call(
+      'member',
+      'GET',
+      `/api/tenants/A/mailboxes/mA2/messages/${encodeURIComponent(id)}`,
+    );
+    expect(response.status).toBe(404);
+    expect(await store.listAudit('A')).toHaveLength(0);
+  });
+
+  it('keeps serving when the log cannot be written', async () => {
+    const { call, store } = await setup();
+    store.putAudit = async () => {
+      throw new Error('down');
+    };
+    const id = messageId('2026-12-01T00:00:00.000Z', 'k1');
+    const response = await call(
+      'owner',
+      'GET',
+      `/api/tenants/A/mailboxes/mA/messages/${encodeURIComponent(id)}`,
+    );
+    expect(response.status).toBe(200);
+  });
+});

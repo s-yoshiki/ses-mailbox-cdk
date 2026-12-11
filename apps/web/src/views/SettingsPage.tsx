@@ -3,6 +3,7 @@ import { useMe } from '../lib/queries';
 import { DomainsTab } from './settings/DomainsTab';
 import { MailboxesTab } from './settings/MailboxesTab';
 import { MembersTab } from './settings/MembersTab';
+import { AuditTab } from './settings/AuditTab';
 import { SuppressionsTab } from './settings/SuppressionsTab';
 
 const TABS = {
@@ -10,6 +11,7 @@ const TABS = {
   domains: 'ドメイン',
   members: 'メンバー',
   suppressions: '送信停止リスト',
+  audit: '監査ログ',
 } as const;
 
 export function SettingsPage() {
@@ -55,6 +57,7 @@ export function SettingsPage() {
       {tab === 'domains' && <DomainsTab tenantId={tenantId} />}
       {tab === 'members' && <MembersTab tenantId={tenantId} isOwner={tenant.role === 'owner'} />}
       {tab === 'suppressions' && <SuppressionsTab tenantId={tenantId} />}
+      {tab === 'audit' && <AuditTab tenantId={tenantId} />}
     </div>
   );
 }
