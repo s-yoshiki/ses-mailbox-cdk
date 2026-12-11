@@ -13,7 +13,7 @@ import { join } from 'node:path';
 const repositoryRoot = join(import.meta.dirname, '..', '..', '..', '..', '..');
 
 /** A Lambda built from an app in `apps/`: bundled by esbuild, arm64, one log group with a retention. */
-export function appFunction(
+function appFunction(
   scope: Construct,
   id: string,
   options: {
