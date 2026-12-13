@@ -6,6 +6,7 @@ import {
   type SesReceipt,
 } from '@repo/mail-core';
 import type { AttachmentRef, MailStore, Message } from '@repo/mail-store';
+import { toSearchDoc, type SearchIndexWriter } from '@repo/search';
 
 /** The part of S3 the ingest needs. */
 export interface RawMailStorage {
@@ -28,9 +29,9 @@ const safeName = (name: string) => name.replace(/[^\p{L}\p{N}._-]+/gu, '_').slic
  */
 export async function ingest(
   receipt: SesReceipt,
-  deps: { store: MailStore; storage: RawMailStorage },
+  deps: { store: MailStore; storage: RawMailStorage; index?: SearchIndexWriter | undefined },
 ): Promise<IngestResult> {
-  const { store, storage } = deps;
+  const { store, storage, index } = deps;
 
   const routes = new Map<string, { tenantId: string; mailboxId: string }>();
   const unrouted: string[] = [];
@@ -82,6 +83,11 @@ export async function ingest(
     };
     const created = await store.putMessage(message);
     if (created) await store.touchThread(message);
+    // Also on a retry: the index file is keyed by the message, so writing it again is harmless,
+    // and it covers a first attempt that stored the message but failed before indexing it.
+    await index?.add(
+      toSearchDoc({ tenantId, mailboxId, messageKey: receipt.messageId, receivedAt, mail }),
+    );
     stored.push({ tenantId, mailboxId, created });
   }
   return { stored, unrouted };

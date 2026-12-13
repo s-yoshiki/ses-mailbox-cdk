@@ -68,10 +68,62 @@ export type Suppression = {
   at: string;
 };
 
+export type AuditAction =
+  | 'message.view'
+  | 'message.update'
+  | 'message.send'
+  | 'attachment.download'
+  | 'mailbox.create'
+  | 'domain.add'
+  | 'member.invite'
+  | 'member.remove'
+  | 'suppression.remove';
+
+/** Who did what, and when. Kept for a year, then DynamoDB expires it. */
+export type AuditEntry = {
+  tenantId: string;
+  /** ISO time. */
+  at: string;
+  userId: string;
+  email: string;
+  action: AuditAction;
+  /** What it was done to: a message ID, an address, a user ID. */
+  target?: string | undefined;
+  mailboxId?: string | undefined;
+};
+
 /** Where a sent message lives, found by the ID SES gave it. */
 export type SentRef = {
   tenantId: string;
   mailboxId: string;
   receivedAt: string;
   messageKey: string;
+};
+
+export type Role = 'owner' | 'admin' | 'member';
+
+export type Tenant = { tenantId: string; name: string; createdAt: string };
+
+export type Member = {
+  tenantId: string;
+  /** The Cognito `sub`. */
+  userId: string;
+  email: string;
+  role: Role;
+  /** The mailboxes a `member` may open. Owners and admins open every mailbox of the tenant. */
+  mailboxIds: string[];
+};
+
+export type DomainRecord = {
+  tenantId: string;
+  domain: string;
+  status: 'pending' | 'verified' | 'failed';
+  createdAt: string;
+};
+
+export type MessagePatch = {
+  read?: boolean | undefined;
+  starred?: boolean | undefined;
+  folder?: Folder | undefined;
+  labels?: string[] | undefined;
 };

@@ -168,3 +168,46 @@ pnpm workspace + Turborepo、`catalog:` で依存統一、oxlint/oxfmt、knip、
 - 抑制リストはテナントごと(`SUP#<address>`)。宛先が全員抑制済みなら送らない。一部だけなら除いて送り、除いた宛先を返す。SES アカウント側の抑制(BOUNCE / COMPLAINT)も Configuration Set で有効にしている。
 - `events` Lambda が Delivery / Bounce / Complaint / Reject / DeliveryDelay を適用する。永続的なバウンスと苦情は送信元テナントの抑制リストに入る。一時的なバウンスは状態を変えない。最悪の結果が勝つ(complained > bounced > rejected > delivered)。
 - 送信 API は、フェーズ 3 で API Lambda から `sendMail` を呼ぶ。
+
+## 14. 実装メモ(フェーズ 3)
+
+- API は Hono(`apps/api`)で、形は `packages/api-contract`(Zod + `ENDPOINTS`)が唯一の定義。API Gateway(HTTP API)の JWT オーソライザーが検証したクレームを Lambda が受け取る。
+- **テナントの境界**: URL のテナントに対する呼び出し者の所属(`Member`)だけで認可する。所属しないテナントは「存在しない」と同じ 404。メールボックスは `getMailbox(tenantId, mailboxId)` で引き、他テナントの ID を自分のテナントのパスに入れても 404。`member` ロールは付与されたメールボックスだけ。
+- 添付の署名付き URL は、メールボックス自身の `attachments/<tenant>/<mailbox>/` 配下のキーだけ発行する(レコードが別の場所を指していても発行しない)。
+- 送信は、メールボックスの自分のアドレスからだけ、検証済みドメインでだけ。
+- ドメイン追加は SES の ID 作成、MAIL FROM、受信ルールへの追加、Route 53 のレコード作成(管理対象ゾーン内のみ)を API が行う。管理外のドメインは必要なレコードを返す。ドメインはテナント間で一意。
+- 認証は Cognito(セルフサインアップなし、TOTP 必須、管理者の招待のみ)。最初のテナントとオーナーは `scripts/create-tenant`(`docs/ops/aws-bootstrap.md`)。
+- 既知の制約: メールボックスのアドレス重複チェックは書き込み前の確認で、同時作成の競合までは防いでいない(管理者の操作のみのため許容)。
+
+## 15. 実装メモ(フェーズ 4)
+
+- Web UI は `apps/web`(React + Vite + TanStack Router / Query)。ビルドは 1 つで、デプロイ先の設定(Cognito のドメインとクライアント ID)は `/config.json` を実行時に読む。API の呼び出しと応答の検証は `api-contract` を使う。
+- サインインは Cognito のホステッド UI(認可コード + PKCE)。ID トークンを `Authorization` に付ける。トークンは sessionStorage に置き、期限前に refresh token で更新する。
+- **HTML メール**: `sandbox`(スクリプト不可、同一オリジン不可)の iframe に `srcdoc` で表示し、メール自身の CSP で外部通信を全面禁止する(外部画像はトラッカーになるため読み込まない。埋め込み画像は `cid:` が `data:` URI になって表示される)。SPF / DKIM / DMARC に失敗したメールは警告を出す。
+- 配信は CloudFront + S3(OAC)。`/api/*` は同じオリジンで HTTP API に転送する(CORS なし)。SPA の再読み込みは CloudFront Function で `index.html` にする(エラーページ方式だと API の 403 / 404 も書き換わるため)。セキュリティヘッダー(CSP、HSTS、frame DENY、noindex)を付ける。
+- 証明書は us-east-1 の `Certificate` スタック。`apps/web/dist` が無いときは Certificate / Web スタックを作らない(先に `pnpm --filter @repo/web build`)。
+- 既知の制約: HTML メールの iframe は高さ固定(同一オリジン不可のため内容の高さを測れない)。外部画像の表示切り替えは未実装。
+
+## 16. 実装メモ(フェーズ 5)
+
+- 全文検索は `packages/search`。**拡張(`fts` / `httpfs`)は使わない**(ADR 0003 のスパイクで取得できなかったため)。組み込みの `read_parquet` と `ILIKE` だけで動く。本文は検索用に文字 bi-gram 化せず、そのまま `ILIKE` で部分一致にしている(日本語もそのまま検索できる)。
+- 書き込み: `ingest` と送信は、メール 1 通ごとの JSON を `search/pending/<tenant>/<mailbox>/<messageKey>.json` に書く(同じキーなので再実行しても重複しない)。5 分ごとの `indexer` Lambda が Parquet(`search/data/tenant=<t>/dt=<日>/part-*.parquet`)にまとめ、pending を消す。同じ日のファイルが 20 を超えたら 1 つに統合する。
+- 読み込み: API が呼び出し者の権限でメールボックスを決め、内部の `search` Lambda を同期呼び出しする。search Lambda は、そのテナントのファイルだけを `/tmp` に落として(キーに ETag を含めるので古い写しは読まない)問い合わせる。テナントとメールボックスはクエリ文字列から決めない。検索語はパラメータで束縛し、`%` `_` はエスケープする。
+- 構文: 語は AND、`"句"`、`from:` `to:` `subject:` `has:attachment` `after:YYYY-MM-DD` `before:YYYY-MM-DD`。ゴミ箱と迷惑メールは `folder` を指定したときだけ対象。
+- 結果は DynamoDB の最新の状態で作り直す(削除済みや移動済みを反映する)。索引は派生物で、S3 の生メールから作り直せる。
+- search / indexer Lambda は DuckDB のネイティブモジュールを含むので、`pnpm --filter @repo/search-app build` が esbuild と `npm install --os=linux --cpu=arm64` で `apps/search/dist` を作る。無いときは検索を作らない(API は `SEARCH_FUNCTION` が無いので検索が失敗する)。
+- 既知の制約: 検索は直近の 5 分以内に届いたメールをまだ含まない。Lambda 上での実測(件数と応答時間)は未実施。索引の作り直し用スクリプトは未実装。
+
+## 17. 実装メモ(フェーズ 6: 運用)
+
+- `Monitoring` スタック: アラーム用 SNS トピック(`alertEmail` があればメール購読)、ingest / events の DLQ(1 件で通知)、各 Lambda のエラー、SES のバウンス率・苦情率(上限の半分)、ダッシュボード、月額予算(`monthlyBudgetUsd` と `alertEmail` の両方があるとき。実績 80% と予測 100%)。
+- 手順は `docs/ops/runbook.md`。DLQ のリドライブ、バウンス率が上がったとき、索引が壊れたときを書いた。
+- 転送・自動応答・予約送信、保持期間ポリシーはここには含めていない。ループ防止(`Auto-Submitted`、`Precedence`、自分宛て)の設計が要るため、別に扱う。
+
+## 18. 実装メモ(フェーズ 7: 監査ログ)
+
+- 要望に応じるフェーズのうち、**監査ログ**だけ実装した。Webhook / API キー / 担当者割り当ては未実装(必要になったら別 PR)。
+- 記録するもの: メールを開いた、移動した(フォルダ変更)、送信した、添付をダウンロードした、メールボックス・ドメインの追加、メンバーの招待・削除、送信停止の解除。誰(userId / email)がいつ何に対してか。
+- DynamoDB に `AUD#<tenant>#<yyyy-mm>` / `<時刻>#<uuid>` で保存する(月ごとに分けて大きなパーティションを避ける)。TTL で 400 日後に消える。読むのは owner / admin(`GET /api/tenants/:tenantId/audit`、新しい順)。
+- 書き込みに失敗してもリクエストは失敗させない(ログだけ出す)。厳密な証跡が要るなら、失敗時に拒否する方針に変える必要がある。
+- 既知の制約: 検索結果の閲覧は記録していない(開いた時点で記録される)。一覧の閲覧も記録しない。

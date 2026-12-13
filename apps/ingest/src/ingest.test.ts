@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { SesReceipt } from '@repo/mail-core';
 import { MemoryMailStore } from '@repo/mail-store';
+import type { SearchDoc } from '@repo/search';
 import { describe, expect, it } from 'vitest';
 import { createHandler } from './handler';
 import { ingest, type RawMailStorage } from './ingest';
@@ -144,5 +145,29 @@ describe('handler', () => {
 
     expect(response.batchItemFailures).toEqual([{ itemIdentifier: 'bad' }]);
     expect((await store.listMessages('m1', 'inbox')).items).toHaveLength(1);
+  });
+});
+
+describe('search index', () => {
+  it("adds one document per mailbox, again on a retry, with the mail's text", async () => {
+    const store = await setup();
+    const { storage } = fakeStorage(fixture('japanese-attachment.eml'));
+    const docs: SearchDoc[] = [];
+    const index = { add: async (doc: SearchDoc) => void docs.push(doc) };
+
+    await ingest(receipt(), { store, storage, index });
+    await ingest(receipt(), { store, storage, index });
+
+    expect(docs).toHaveLength(2);
+    expect(docs[0]).toMatchObject({
+      tenantId: 't1',
+      mailboxId: 'm1',
+      messageKey: 'ses-1',
+      subject: '請求書のご送付',
+      fromAddress: 'yamada@example.org',
+      attachmentNames: 'invoice.csv',
+      hasAttachment: true,
+    });
+    expect(docs[0]?.body).toContain('先月分の請求書');
   });
 });
