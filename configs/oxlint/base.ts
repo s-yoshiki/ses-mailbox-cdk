@@ -5,7 +5,12 @@ const baseConfig: OxlintConfig = {
   rules: {
     'import/no-cycle': 'error',
     // TypeScript resolves relative imports without extensions (moduleResolution: Bundler).
-    'import/extensions': ['error', 'never', { ignorePackages: true, pattern: { json: 'always' } }],
+    'import/extensions': [
+      'error',
+      'never',
+      { ignorePackages: true, pattern: { json: 'always', css: 'always' } },
+    ],
+    'import/no-unassigned-import': ['warn', { allow: ['**/*.css'] }],
     'eslint/no-restricted-imports': [
       'error',
       {

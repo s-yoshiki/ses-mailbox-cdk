@@ -1,0 +1,5 @@
+{
+  "siteName": "SES Mailbox",
+  "cognitoDomain": "mbx-123456789012.auth.ap-northeast-1.amazoncognito.com",
+  "userPoolClientId": "xxxxxxxxxxxxxxxxxxxxxxxxxx"
+}

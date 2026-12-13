@@ -13,5 +13,6 @@ new GithubOidcStack(app, 'GithubOidc', {
   env,
   repository: 's-yoshiki/ses-mailbox-cdk',
   branches: ['main'],
-  regions: [env.region],
+  // The web stack's certificate lives in us-east-1, so its bootstrap roles are needed too.
+  regions: [env.region, 'us-east-1'],
 });

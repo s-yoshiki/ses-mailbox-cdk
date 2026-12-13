@@ -111,7 +111,11 @@ async function setup() {
     },
     files: {
       getObject: async (key) =>
-        key === 'raw/kB' ? eml('reply.eml') : eml('japanese-attachment.eml'),
+        key === 'raw/kB'
+          ? eml('reply.eml')
+          : key === 'raw/html'
+            ? eml('html-inline-image.eml')
+            : eml('japanese-attachment.eml'),
       presignDownload: async (key) => `https://files.example/${key}`,
     },
     sender: { sendRaw: async (_raw, destination) => (sent.push({ destination }), 'ses-1') },
@@ -260,6 +264,23 @@ describe('messages', () => {
     );
     const evil = msgPath('A', 'mA', messageId('2026-12-01T00:00:00.000Z', 'evil'));
     expect((await call('owner', 'GET', `${evil}/attachments/0`)).status).toBe(404);
+  });
+});
+
+describe('HTML mail', () => {
+  it('shows pictures embedded with cid: (as data URIs), and leaves remote ones alone', async () => {
+    const { call, store } = await setup();
+    await store.putMessage(message({ messageKey: 'html', rawKey: 'raw/html' }));
+    const id = messageId('2026-12-01T00:00:00.000Z', 'html');
+    // The fake bucket serves this fixture for the key `raw/html`.
+    const response = await call('owner', 'GET', msgPath('A', 'mA', id));
+    const body = await response.json();
+    expect(body.html).toContain('<h1');
+    expect(body.html).toContain('src="data:image/png;base64,');
+    expect(body.html).not.toContain('cid:');
+    // Remote images stay as they are: the viewer's policy is what blocks them.
+    expect(body.html).toContain('https://tracker.example/p.gif');
+    expect(body.subject).toBeTruthy();
   });
 });
 

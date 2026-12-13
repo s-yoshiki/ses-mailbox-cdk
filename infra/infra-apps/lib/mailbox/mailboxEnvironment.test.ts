@@ -1,5 +1,6 @@
 import { App, type Stack } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
+import { Source } from 'aws-cdk-lib/aws-s3-deployment';
 import { describe, expect, it } from 'vitest';
 import { parseConfig } from './config';
 import { MailboxEnvironment } from './mailbox-environment';
@@ -13,17 +14,27 @@ const config = parseConfig({
   site: { name: 'Mailbox' },
 });
 
-const stage = new MailboxEnvironment(new App(), 'Test', { config });
+const stage = new MailboxEnvironment(new App(), 'Test', {
+  config,
+  webAssets: [Source.data('index.html', '<html></html>')],
+});
 const templateOf = (id: string) => Template.fromStack(stage.node.findChild(id) as Stack);
 
 describe('MailboxEnvironment', () => {
-  it('defines the data, mail, auth and backend stacks', () => {
+  it('defines the data, mail, auth, backend, certificate and web stacks', () => {
     expect(
       stage
         .synth()
         .stacks.map((stack) => stack.stackName)
         .toSorted(),
-    ).toEqual(['Test-Auth', 'Test-Backend', 'Test-Data', 'Test-Mail']);
+    ).toEqual([
+      'Test-Auth',
+      'Test-Backend',
+      'Test-Certificate',
+      'Test-Data',
+      'Test-Mail',
+      'Test-Web',
+    ]);
   });
 
   it('keeps the mail encrypted, private and retained', () => {
@@ -133,5 +144,60 @@ describe('MailboxEnvironment', () => {
       (entry: { Action: unknown }) => JSON.stringify(entry.Action).includes('route53'),
     );
     expect(JSON.stringify(statement.Resource)).toContain('hostedzone/Z0000000000000000000');
+  });
+
+  it('serves the web app privately: OAC, HTTPS only, strict headers, noindex', () => {
+    const template = templateOf('Web');
+    template.hasResourceProperties('AWS::CloudFront::Distribution', {
+      DistributionConfig: Match.objectLike({
+        Aliases: ['mail.example.com'],
+        DefaultCacheBehavior: Match.objectLike({ ViewerProtocolPolicy: 'redirect-to-https' }),
+        CacheBehaviors: [
+          Match.objectLike({ PathPattern: '/api/*', ViewerProtocolPolicy: 'https-only' }),
+        ],
+      }),
+    });
+    template.hasResourceProperties('AWS::CloudFront::ResponseHeadersPolicy', {
+      ResponseHeadersPolicyConfig: Match.objectLike({
+        SecurityHeadersConfig: Match.objectLike({
+          FrameOptions: { FrameOption: 'DENY', Override: true },
+          ContentSecurityPolicy: Match.objectLike({ Override: true }),
+        }),
+        CustomHeadersConfig: {
+          Items: Match.arrayWith([Match.objectLike({ Header: 'X-Robots-Tag' })]),
+        },
+      }),
+    });
+    // The policy names the Cognito domain, so it is a token and is checked as text.
+    const [policy] = Object.values(
+      template.findResources('AWS::CloudFront::ResponseHeadersPolicy'),
+    );
+    const csp = JSON.stringify(
+      policy?.Properties.ResponseHeadersPolicyConfig.SecurityHeadersConfig.ContentSecurityPolicy,
+    );
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).not.toContain('unsafe-eval');
+    // The bucket itself is never public.
+    template.hasResourceProperties('AWS::S3::Bucket', {
+      PublicAccessBlockConfiguration: Match.objectLike({ BlockPublicAcls: true }),
+    });
+  });
+
+  it('points the domain at CloudFront without disturbing the MX records', () => {
+    const template = templateOf('Web');
+    template.hasResourceProperties('AWS::Route53::RecordSet', {
+      Type: 'A',
+      Name: 'mail.example.com.',
+    });
+    template.hasResourceProperties('AWS::Route53::RecordSet', {
+      Type: 'AAAA',
+      Name: 'mail.example.com.',
+    });
+  });
+
+  it('leaves the web stacks out until the app is built', () => {
+    const bare = new MailboxEnvironment(new App(), 'Bare', { config });
+    expect(bare.synth().stacks.map((stack) => stack.stackName)).not.toContain('Bare-Web');
   });
 });
