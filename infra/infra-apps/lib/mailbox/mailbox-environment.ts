@@ -8,6 +8,7 @@ import { BackendStack } from './stacks/backend-stack';
 import { CertificateStack } from './stacks/certificate-stack';
 import { DataStack } from './stacks/data-stack';
 import { MailStack } from './stacks/mail-stack';
+import { MonitoringStack } from './stacks/monitoring-stack';
 import { WebStack } from './stacks/web-stack';
 
 export type MailboxEnvironmentProps = StageProps & {
@@ -61,6 +62,23 @@ export class MailboxEnvironment extends Stage {
       ruleName: mail.ruleName,
       mailFromSubdomain: config.mailFromSubdomain,
       searchCode,
+    });
+
+    new MonitoringStack(this, 'Monitoring', {
+      env,
+      functions: {
+        Ingest: backend.ingestFunction,
+        Events: backend.eventsFunction,
+        Api: backend.apiFunction,
+        ...(backend.searchFunction ? { Search: backend.searchFunction } : {}),
+        ...(backend.indexerFunction ? { Indexer: backend.indexerFunction } : {}),
+      },
+      deadLetterQueues: {
+        Ingest: mail.ingestDeadLetterQueue,
+        Events: mail.eventsDeadLetterQueue,
+      },
+      alertEmail: config.alertEmail,
+      monthlyBudgetUsd: config.monthlyBudgetUsd,
     });
 
     if (webAssets) {

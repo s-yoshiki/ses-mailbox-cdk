@@ -197,3 +197,9 @@ pnpm workspace + Turborepo、`catalog:` で依存統一、oxlint/oxfmt、knip、
 - 結果は DynamoDB の最新の状態で作り直す(削除済みや移動済みを反映する)。索引は派生物で、S3 の生メールから作り直せる。
 - search / indexer Lambda は DuckDB のネイティブモジュールを含むので、`pnpm --filter @repo/search-app build` が esbuild と `npm install --os=linux --cpu=arm64` で `apps/search/dist` を作る。無いときは検索を作らない(API は `SEARCH_FUNCTION` が無いので検索が失敗する)。
 - 既知の制約: 検索は直近の 5 分以内に届いたメールをまだ含まない。Lambda 上での実測(件数と応答時間)は未実施。索引の作り直し用スクリプトは未実装。
+
+## 17. 実装メモ(フェーズ 6: 運用)
+
+- `Monitoring` スタック: アラーム用 SNS トピック(`alertEmail` があればメール購読)、ingest / events の DLQ(1 件で通知)、各 Lambda のエラー、SES のバウンス率・苦情率(上限の半分)、ダッシュボード、月額予算(`monthlyBudgetUsd` と `alertEmail` の両方があるとき。実績 80% と予測 100%)。
+- 手順は `docs/ops/runbook.md`。DLQ のリドライブ、バウンス率が上がったとき、索引が壊れたときを書いた。
+- 転送・自動応答・予約送信、保持期間ポリシーはここには含めていない。ループ防止(`Auto-Submitted`、`Precedence`、自分宛て)の設計が要るため、別に扱う。

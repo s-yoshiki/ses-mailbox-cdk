@@ -34,6 +34,7 @@ describe('MailboxEnvironment', () => {
       'Test-Certificate',
       'Test-Data',
       'Test-Mail',
+      'Test-Monitoring',
       'Test-Web',
     ]);
   });
@@ -200,6 +201,37 @@ describe('MailboxEnvironment', () => {
   it('leaves the web stacks out until the app is built', () => {
     const bare = new MailboxEnvironment(new App(), 'Bare', { config });
     expect(bare.synth().stacks.map((stack) => stack.stackName)).not.toContain('Bare-Web');
+  });
+
+  describe('monitoring', () => {
+    const alerting = new MailboxEnvironment(new App(), 'Alert', {
+      config: parseConfig({ ...config, alertEmail: 'ops@example.com', monthlyBudgetUsd: 50 }),
+    });
+    const monitoring = Template.fromStack(alerting.node.findChild('Monitoring') as Stack);
+
+    it('alarms on every dead-letter queue and every Lambda', () => {
+      // 2 queues + ingest/events/api + 2 SES reputation alarms.
+      monitoring.resourceCountIs('AWS::CloudWatch::Alarm', 7);
+      monitoring.hasResourceProperties('AWS::CloudWatch::Alarm', {
+        MetricName: 'ApproximateNumberOfMessagesVisible',
+        Threshold: 1,
+      });
+      monitoring.resourceCountIs('AWS::CloudWatch::Dashboard', 1);
+    });
+
+    it('tells the configured address, and watches the budget', () => {
+      monitoring.hasResourceProperties('AWS::SNS::Subscription', {
+        Protocol: 'email',
+        Endpoint: 'ops@example.com',
+      });
+      monitoring.hasResourceProperties('AWS::Budgets::Budget', {
+        Budget: Match.objectLike({ BudgetLimit: { Amount: 50, Unit: 'USD' } }),
+      });
+    });
+
+    it('has no budget without an address to tell', () => {
+      templateOf('Monitoring').resourceCountIs('AWS::Budgets::Budget', 0);
+    });
   });
 
   describe('search', () => {

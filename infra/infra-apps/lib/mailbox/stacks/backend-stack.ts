@@ -123,8 +123,8 @@ export class BackendStack extends Stack {
     // Search: DuckDB over Parquet in S3. One Lambda answers queries (only the API may call it),
     // another turns the pending documents into Parquet every few minutes.
     if (searchCode) {
-      const searchFunction = (id: string, handler: string, timeout: Duration) =>
-        new LambdaFunction_(this, id, {
+      const searchFunction = (name: string, handler: string, timeout: Duration) =>
+        new LambdaFunction_(this, name, {
           code: searchCode,
           handler: `lambda.${handler}`,
           runtime: Runtime.NODEJS_22_X,
