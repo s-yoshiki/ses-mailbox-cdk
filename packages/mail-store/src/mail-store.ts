@@ -1,4 +1,14 @@
-import type { AddressRoute, Folder, MailboxRecord, Message, Page, ThreadSummary } from './types';
+import type {
+  AddressRoute,
+  DeliveryStatus,
+  Folder,
+  MailboxRecord,
+  Message,
+  Page,
+  SentRef,
+  Suppression,
+  ThreadSummary,
+} from './types';
 
 /** What the apps need from storage. `DynamoMailStore` is the real one; `MemoryMailStore` serves tests. */
 export interface MailStore {
@@ -22,4 +32,14 @@ export interface MailStore {
   touchThread(message: Message): Promise<void>;
   listThread(mailboxId: string, threadId: string): Promise<Message[]>;
   getThread(mailboxId: string, threadId: string): Promise<ThreadSummary | undefined>;
+
+  /** Adds an address to the tenant's suppression list. Keeps the first entry for an address. */
+  putSuppression(suppression: Suppression): Promise<void>;
+  /** Which of the addresses the tenant must not send to. */
+  findSuppressed(tenantId: string, addresses: string[]): Promise<string[]>;
+  removeSuppression(tenantId: string, address: string): Promise<void>;
+  /** Remembers which message SES's ID belongs to, so a delivery event can find it. */
+  linkSent(sesMessageId: string, ref: SentRef): Promise<void>;
+  findSent(sesMessageId: string): Promise<SentRef | undefined>;
+  setDeliveryStatus(ref: SentRef & { mailboxId: string }, status: DeliveryStatus): Promise<void>;
 }

@@ -161,3 +161,10 @@ pnpm workspace + Turborepo、`catalog:` で依存統一、oxlint/oxfmt、knip、
 - 受信は SES の S3 アクション(`raw/`)が SNS トピックにも通知し、SQS(+DLQ)→ `ingest` Lambda に渡す。通知には受信者と SPF/DKIM/DMARC/スパム/ウイルスの判定が入る。
 - 受信者から `ADDR#<address>` を引いてメールボックスを決める。完全一致、`+tag` を除いたアドレス、`*@domain`(キャッチオール)の順。見つからない受信者は警告ログだけ残し、生メールは S3 に残る。
 - `sesRegion` は当面 `region` と同じ値だけ受け付ける(ingest が SES のキューを同じリージョンで読むため)。
+
+## 13. 実装メモ(フェーズ 2)
+
+- 送信は `packages/mail-send`。MIME を組み立て(Bcc はヘッダに入れず SES の宛先にだけ入れる)、`sent/` に生メールを保存し、先に Sent に `sending` で記録してから SES v2 の Raw 送信を呼ぶ。SES が拒否したら `failed` にする。
+- 抑制リストはテナントごと(`SUP#<address>`)。宛先が全員抑制済みなら送らない。一部だけなら除いて送り、除いた宛先を返す。SES アカウント側の抑制(BOUNCE / COMPLAINT)も Configuration Set で有効にしている。
+- `events` Lambda が Delivery / Bounce / Complaint / Reject / DeliveryDelay を適用する。永続的なバウンスと苦情は送信元テナントの抑制リストに入る。一時的なバウンスは状態を変えない。最悪の結果が勝つ(complained > bounced > rejected > delivered)。
+- 送信 API は、フェーズ 3 で API Lambda から `sendMail` を呼ぶ。

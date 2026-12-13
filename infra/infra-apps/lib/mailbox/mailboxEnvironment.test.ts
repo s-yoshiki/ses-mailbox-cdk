@@ -83,4 +83,23 @@ describe('MailboxEnvironment', () => {
       Runtime: 'nodejs22.x',
     });
   });
+
+  it('reports delivery events of the configuration set to a queue, and suppresses bounces', () => {
+    const template = templateOf('Mail');
+    template.hasResourceProperties('AWS::SES::ConfigurationSetEventDestination', {
+      EventDestination: Match.objectLike({
+        Enabled: true,
+        MatchingEventTypes: ['delivery', 'bounce', 'complaint', 'reject', 'deliveryDelay'],
+      }),
+    });
+    template.hasResourceProperties('AWS::SES::ConfigurationSet', {
+      SuppressionOptions: { SuppressedReasons: ['BOUNCE', 'COMPLAINT'] },
+    });
+    // The ingest and the events queues each have a dead-letter queue.
+    template.resourceCountIs('AWS::SQS::Queue', 4);
+  });
+
+  it('runs the events Lambda from its queue', () => {
+    templateOf('Backend').resourceCountIs('AWS::Lambda::EventSourceMapping', 2);
+  });
 });
