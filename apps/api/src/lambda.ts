@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Route53Client } from '@aws-sdk/client-route-53';
 import { SESClient } from '@aws-sdk/client-ses';
@@ -10,6 +11,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { AwsDomainProvisioner, CognitoUserDirectory } from '@repo/domain-admin';
 import { S3SentStorage, SesRawSender } from '@repo/mail-send';
 import { DynamoMailStore } from '@repo/mail-store';
+import { PendingIndexWriter, S3ObjectStore, type SearchHit } from '@repo/search';
 import { handle } from 'hono/aws-lambda';
 import { createApp } from './app';
 import type { ApiDeps } from './deps';
@@ -76,6 +78,27 @@ const deps: ApiDeps = {
   },
   sender: new SesRawSender(sesv2, required('CONFIGURATION_SET')),
   sentStorage: new S3SentStorage(s3, bucket),
+  index: new PendingIndexWriter(new S3ObjectStore(s3, bucket)),
+  // The search Lambda is internal: only this function may invoke it.
+  searchClient: {
+    search: async (request) => {
+      const lambda = new LambdaClient({});
+      const response = await lambda.send(
+        new InvokeCommand({
+          FunctionName: required('SEARCH_FUNCTION'),
+          Payload: Buffer.from(JSON.stringify(request)),
+        }),
+      );
+      const body = JSON.parse(Buffer.from(response.Payload ?? []).toString() || 'null') as
+        | { hits: SearchHit[] }
+        | { error: string }
+        | null;
+      if (response.FunctionError || !body || !('hits' in body)) {
+        throw new Error(`search failed: ${response.FunctionError ?? JSON.stringify(body)}`);
+      }
+      return body.hits;
+    },
+  },
   newId: () => randomUUID().replaceAll('-', ''),
 };
 

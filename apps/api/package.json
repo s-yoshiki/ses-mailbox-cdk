@@ -9,6 +9,7 @@
   "dependencies": {
     "@aws-sdk/client-cognito-identity-provider": "catalog:",
     "@aws-sdk/client-dynamodb": "catalog:",
+    "@aws-sdk/client-lambda": "catalog:",
     "@aws-sdk/client-route-53": "catalog:",
     "@aws-sdk/client-s3": "catalog:",
     "@aws-sdk/client-ses": "catalog:",
@@ -20,6 +21,7 @@
     "@repo/mail-core": "workspace:*",
     "@repo/mail-send": "workspace:*",
     "@repo/mail-store": "workspace:*",
+    "@repo/search": "workspace:*",
     "hono": "catalog:",
     "zod": "catalog:"
   },

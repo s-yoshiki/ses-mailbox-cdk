@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { App } from 'aws-cdk-lib';
+import { Code } from 'aws-cdk-lib/aws-lambda';
 import { Source } from 'aws-cdk-lib/aws-s3-deployment';
 import { parseConfig } from '../lib/mailbox/config';
 import { MailboxApplication } from '../lib/mailbox/mailbox-application';
@@ -28,4 +29,13 @@ if (!webAssets) {
   console.warn('apps/web/dist is missing: the Certificate and Web stacks are left out');
 }
 
-new MailboxApplication(app, 'Mbx', { environments, webAssets });
+// Search runs DuckDB, built for linux/arm64 by `pnpm --filter @repo/search-app build`.
+const searchDist = join(import.meta.dirname, '..', '..', '..', 'apps', 'search', 'dist');
+const searchCode = existsSync(join(searchDist, 'lambda.mjs'))
+  ? Code.fromAsset(searchDist)
+  : undefined;
+if (!searchCode) {
+  console.warn('apps/search/dist is missing: search is left out');
+}
+
+new MailboxApplication(app, 'Mbx', { environments, webAssets, searchCode });

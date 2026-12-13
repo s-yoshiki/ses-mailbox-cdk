@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { messageId } from '@repo/api-contract';
 import { threadIdOf } from '@repo/mail-core';
 import { MemoryMailStore, type Message } from '@repo/mail-store';
+import type { SearchHit, SearchRequest } from '@repo/search';
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import type { ApiDeps } from './deps';
@@ -90,6 +91,8 @@ async function setup() {
   );
 
   const sent: Array<{ destination: string[] }> = [];
+  const searches: SearchRequest[] = [];
+  const hits: SearchHit[] = [];
   const provisioned: string[] = [];
   let counter = 0;
   const deps: ApiDeps = {
@@ -120,6 +123,7 @@ async function setup() {
     },
     sender: { sendRaw: async (_raw, destination) => (sent.push({ destination }), 'ses-1') },
     sentStorage: { putSent: async () => {} },
+    searchClient: { search: async (request) => (searches.push(request), hits) },
     newId: () => `id${++counter}`,
     now: () => new Date('2026-12-02T00:00:00.000Z'),
   };
@@ -133,7 +137,7 @@ async function setup() {
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
     }) as Promise<TestResponse>;
-  return { store, call, sent, provisioned };
+  return { store, call, sent, provisioned, searches, hits };
 }
 
 const msgPath = (
@@ -473,5 +477,70 @@ describe('suppressions', () => {
     ]);
     await call('admin', 'DELETE', '/api/tenants/A/suppressions/gone%40example.org');
     expect(await store.findSuppressed('A', ['gone@example.org'])).toEqual([]);
+  });
+});
+
+describe('search', () => {
+  const hit = (messageKey = 'k1', mailboxId = 'mA'): SearchHit => ({
+    mailboxId,
+    messageKey,
+    receivedAt: '2026-12-01T00:00:00.000Z',
+    excerpt: '先月分の請求書',
+  });
+
+  it("searches the tenant's mailboxes and returns the messages as they are now", async () => {
+    const { call, searches, hits } = await setup();
+    hits.push(hit());
+    const response = await call('owner', 'GET', '/api/tenants/A/search?q=%E8%AB%8B%E6%B1%82');
+    const body = await response.json();
+    expect(searches[0]).toMatchObject({ tenantId: 'A', query: '請求' });
+    expect(searches[0]?.mailboxIds.toSorted()).toEqual(['mA', 'mA2']);
+    expect(body.items[0]).toMatchObject({
+      mailboxId: 'mA',
+      excerpt: '先月分の請求書',
+      message: { subject: '請求書のご送付' },
+    });
+  });
+
+  it('limits a member to the mailboxes granted, whatever the query says', async () => {
+    const { call, searches } = await setup();
+    await call('member', 'GET', '/api/tenants/A/search?q=x');
+    expect(searches[0]?.mailboxIds).toEqual(['mA']);
+    expect((await call('member', 'GET', '/api/tenants/A/search?q=x&mailboxId=mA2')).status).toBe(
+      404,
+    );
+  });
+
+  it("does not search another tenant's mailbox, even when asked by ID", async () => {
+    const { call } = await setup();
+    expect((await call('owner', 'GET', '/api/tenants/A/search?q=x&mailboxId=mB')).status).toBe(404);
+    expect((await call('owner', 'GET', '/api/tenants/B/search?q=x')).status).toBe(404);
+  });
+
+  it('leaves out trash and junk unless the folder is asked for, and mail that no longer exists', async () => {
+    const { call, store, hits } = await setup();
+    await store.putMessage(message({ messageKey: 'trashed', folder: 'trash' }));
+    hits.push(hit('k1'), hit('trashed'), hit('gone'));
+    const normal = await (await call('owner', 'GET', '/api/tenants/A/search?q=x')).json();
+    expect(normal.items.map((item: { message: { id: string } }) => item.message.id)).toEqual([
+      messageId('2026-12-01T00:00:00.000Z', 'k1'),
+    ]);
+    const trash = await (
+      await call('owner', 'GET', '/api/tenants/A/search?q=x&folder=trash')
+    ).json();
+    expect(trash.items).toHaveLength(1);
+  });
+
+  it('refuses an empty or very long query', async () => {
+    const { call } = await setup();
+    expect((await call('owner', 'GET', '/api/tenants/A/search?q=%20')).status).toBe(422);
+    expect((await call('owner', 'GET', `/api/tenants/A/search?q=${'a'.repeat(301)}`)).status).toBe(
+      422,
+    );
+  });
+
+  it('needs a signed-in user', async () => {
+    const { call } = await setup();
+    expect((await call(undefined, 'GET', '/api/tenants/A/search?q=x')).status).toBe(401);
   });
 });

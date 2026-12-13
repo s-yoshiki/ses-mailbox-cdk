@@ -299,3 +299,14 @@ td {
     margin-bottom: 8px;
   }
 }
+
+.search {
+  display: flex;
+  flex: 1;
+  gap: 0.5rem;
+  margin-left: 0.5rem;
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+}

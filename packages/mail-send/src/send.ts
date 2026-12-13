@@ -1,5 +1,6 @@
 import { normalizeAddress, threadIdOf } from '@repo/mail-core';
 import type { MailStore, Message } from '@repo/mail-store';
+import type { SearchIndexWriter } from '@repo/search';
 import { composeMime, newMessageId, type Draft } from './compose';
 
 /** The part of SES the sender needs. */
@@ -35,7 +36,13 @@ export type SendResult = {
  */
 export async function sendMail(
   input: { tenantId: string; mailboxId: string; draft: Draft; now?: Date },
-  deps: { store: MailStore; sender: RawSender; storage: SentStorage; id?: () => string },
+  deps: {
+    store: MailStore;
+    sender: RawSender;
+    storage: SentStorage;
+    index?: SearchIndexWriter | undefined;
+    id?: () => string;
+  },
 ): Promise<SendResult> {
   const { tenantId, mailboxId, draft } = input;
   const { store, sender, storage } = deps;
@@ -86,6 +93,19 @@ export async function sendMail(
   };
   await store.putMessage(message);
   await store.touchThread(message);
+  await deps.index?.add({
+    tenantId,
+    mailboxId,
+    messageKey,
+    receivedAt,
+    fromAddress: message.from?.address ?? '',
+    fromName: message.from?.name ?? '',
+    to: [...draft.to, ...(draft.cc ?? [])].map((entry) => entry.address).join(', '),
+    subject: draft.subject,
+    body: draft.text,
+    attachmentNames: (draft.attachments ?? []).map((attachment) => attachment.filename).join('\n'),
+    hasAttachment: (draft.attachments ?? []).length > 0,
+  });
 
   try {
     const sesMessageId = await sender.sendRaw(raw, allowed);

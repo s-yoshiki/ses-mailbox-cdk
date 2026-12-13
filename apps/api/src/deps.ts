@@ -1,5 +1,6 @@
 import type { DomainProvisioner, UserDirectory } from '@repo/domain-admin';
 import type { RawSender, SentStorage } from '@repo/mail-send';
+import type { SearchHit, SearchIndexWriter, SearchRequest } from '@repo/search';
 import type { MailStore } from '@repo/mail-store';
 import type { Context } from 'hono';
 
@@ -21,6 +22,9 @@ export type ApiDeps = {
   files: MailFiles;
   sender: RawSender;
   sentStorage: SentStorage;
+  /** The search service. The API has already decided which mailboxes the caller may search. */
+  searchClient: { search(request: SearchRequest): Promise<SearchHit[]> };
+  index?: SearchIndexWriter | undefined;
   newId: () => string;
   now?: () => Date;
 };

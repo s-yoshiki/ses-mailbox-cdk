@@ -39,6 +39,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       # The Web stack publishes the built app, so it is built before synthesizing.
-      - run: pnpm --filter @repo/web build
+      - run: pnpm --filter @repo/web --filter @repo/search-app build
       - name: cdk synth
         run: pnpm synth

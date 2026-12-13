@@ -1,4 +1,5 @@
 import { Stage, type StageProps } from 'aws-cdk-lib';
+import type { Code } from 'aws-cdk-lib/aws-lambda';
 import type { ISource } from 'aws-cdk-lib/aws-s3-deployment';
 import type { Construct } from 'constructs';
 import type { Config } from './config';
@@ -13,6 +14,8 @@ export type MailboxEnvironmentProps = StageProps & {
   config: Config;
   /** The built web app. Without it the web stacks are left out (nothing to publish yet). */
   webAssets?: ISource[] | undefined;
+  /** The built search Lambda. Without it search is left out. */
+  searchCode?: Code | undefined;
 };
 
 /** One deployment: the stacks of a configuration, named by their lifetime (`Prd-Data`, `Prd-Mail`). */
@@ -20,7 +23,7 @@ export class MailboxEnvironment extends Stage {
   constructor(
     scope: Construct,
     id: string,
-    { config, webAssets, ...props }: MailboxEnvironmentProps,
+    { config, webAssets, searchCode, ...props }: MailboxEnvironmentProps,
   ) {
     super(scope, id, props);
 
@@ -57,6 +60,7 @@ export class MailboxEnvironment extends Stage {
       ruleSetName: mail.ruleSet.receiptRuleSetName,
       ruleName: mail.ruleName,
       mailFromSubdomain: config.mailFromSubdomain,
+      searchCode,
     });
 
     if (webAssets) {

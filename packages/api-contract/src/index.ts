@@ -129,6 +129,14 @@ export const MessageListSchema = z.object({
   nextCursor: z.string().optional(),
 });
 
+export const SearchResultSchema = z.object({
+  message: MessageSummarySchema,
+  mailboxId: z.string(),
+  excerpt: z.string(),
+});
+
+export const SearchResponseSchema = z.object({ items: z.array(SearchResultSchema) });
+
 export const SuppressionSchema = z.object({
   address: z.string(),
   reason: z.enum(['bounce', 'complaint', 'manual']),
@@ -144,6 +152,7 @@ export type Me = z.infer<typeof MeSchema>;
 export type Mailbox = z.infer<typeof MailboxSchema>;
 export type Domain = z.infer<typeof DomainSchema>;
 export type Member = z.infer<typeof MemberSchema>;
+export type SearchResult = z.infer<typeof SearchResultSchema>;
 export type Folder = z.infer<typeof FolderSchema>;
 
 /** A message is addressed by when it arrived and its key, which is how the table sorts it. */
@@ -235,6 +244,11 @@ export const ENDPOINTS = {
     method: 'GET',
     path: '/api/tenants/:tenantId/mailboxes/:mailboxId/messages/:id/attachments/:index',
     response: z.object({ url: z.string(), expiresInSeconds: z.number() }),
+  },
+  search: {
+    method: 'GET',
+    path: '/api/tenants/:tenantId/search',
+    response: SearchResponseSchema,
   },
   listSuppressions: {
     method: 'GET',

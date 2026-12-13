@@ -3,7 +3,7 @@ import { parseMime } from '@repo/mail-core';
 import { AllRecipientsSuppressedError, sendMail } from '@repo/mail-send';
 import type { Message } from '@repo/mail-store';
 import type { Context, Hono } from 'hono';
-import { requireMailbox } from './access';
+import { requireMailbox, requireMember } from './access';
 import type { ApiDeps } from './deps';
 import { ApiError, notFound } from './errors';
 import { detailOf, summaryOf } from './present';
@@ -126,7 +126,13 @@ export function messageRoutes(app: Hono, deps: ApiDeps) {
             references,
           },
         },
-        { store, sender: deps.sender, storage: deps.sentStorage, id: deps.newId },
+        {
+          store,
+          sender: deps.sender,
+          storage: deps.sentStorage,
+          index: deps.index,
+          id: deps.newId,
+        },
       );
       return c.json(
         {
@@ -146,5 +152,45 @@ export function messageRoutes(app: Hono, deps: ApiDeps) {
       }
       throw error;
     }
+  });
+
+  app.get(ENDPOINTS.search.path, async (c) => {
+    const { member } = await requireMember(deps, c, param(c, 'tenantId'));
+    const query = (c.req.query('q') ?? '').trim();
+    if (!query) throw new ApiError(422, 'empty_query');
+    if (query.length > 300) throw new ApiError(422, 'query_too_long');
+
+    // The mailboxes the caller may search: all of the tenant's for an owner or admin, the granted
+    // ones for a member, narrowed to one if asked. Never taken from the query text.
+    const allowed = (await store.listMailboxes(member.tenantId))
+      .map((mailbox) => mailbox.mailboxId)
+      .filter((id) => member.role !== 'member' || member.mailboxIds.includes(id));
+    const wanted = c.req.query('mailboxId');
+    const mailboxIds = wanted ? allowed.filter((id) => id === wanted) : allowed;
+    if (wanted && mailboxIds.length === 0) throw notFound();
+
+    const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 50) || 50, 1), 100);
+    const hits = await deps.searchClient.search({
+      tenantId: member.tenantId,
+      mailboxIds,
+      query,
+      limit: limit * 2,
+    });
+
+    // The index holds what a mail said when it arrived; where it is now (trash, junk, a deleted
+    // message) comes from the table. Trash and junk are left out unless asked for.
+    const folder = c.req.query('folder');
+    const items = [];
+    for (const hit of hits) {
+      const message = await store.getMessage(hit.mailboxId, hit.receivedAt, hit.messageKey);
+      if (!message || !mailboxIds.includes(message.mailboxId)) continue;
+      if (
+        folder ? message.folder !== folder : message.folder === 'trash' || message.folder === 'junk'
+      )
+        continue;
+      items.push({ message: summaryOf(message), mailboxId: hit.mailboxId, excerpt: hit.excerpt });
+      if (items.length === limit) break;
+    }
+    return c.json({ items });
   });
 }
