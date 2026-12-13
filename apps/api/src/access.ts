@@ -1,4 +1,4 @@
-import type { MailboxRecord, Member } from '@repo/mail-store';
+import type { AuditAction, MailboxRecord, Member } from '@repo/mail-store';
 import type { Context } from 'hono';
 import type { ApiDeps, AuthenticatedUser } from './deps';
 import { ApiError, notFound } from './errors';
@@ -44,4 +44,29 @@ export async function requireMailbox(
   const mailbox = await deps.store.getMailbox(tenantId, mailboxId);
   if (!mailbox || !canOpen(member, mailboxId)) throw notFound();
   return { user, member, mailbox };
+}
+
+/**
+ * Records who did what. A failure to write the log is reported but does not fail the request:
+ * the mail itself is the record that matters, and a lost log line is better than a lost reply.
+ */
+export async function audit(
+  deps: ApiDeps,
+  user: AuthenticatedUser,
+  tenantId: string,
+  action: AuditAction,
+  detail: { target?: string | undefined; mailboxId?: string | undefined } = {},
+): Promise<void> {
+  try {
+    await deps.store.putAudit({
+      tenantId,
+      at: new Date().toISOString(),
+      userId: user.userId,
+      email: user.email ?? '',
+      action,
+      ...detail,
+    });
+  } catch (error) {
+    console.error(JSON.stringify({ msg: 'audit failed', action, error: String(error) }));
+  }
 }

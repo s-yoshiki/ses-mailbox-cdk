@@ -3,7 +3,7 @@ import { parseMime } from '@repo/mail-core';
 import { AllRecipientsSuppressedError, sendMail } from '@repo/mail-send';
 import type { Message } from '@repo/mail-store';
 import type { Context, Hono } from 'hono';
-import { requireMailbox, requireMember } from './access';
+import { audit, requireMailbox, requireMember } from './access';
 import type { ApiDeps } from './deps';
 import { ApiError, notFound } from './errors';
 import { detailOf, summaryOf } from './present';
@@ -41,14 +41,28 @@ export function messageRoutes(app: Hono, deps: ApiDeps) {
   });
 
   app.get(ENDPOINTS.getMessage.path, async (c) => {
-    const { mailbox } = await requireMailbox(deps, c, param(c, 'tenantId'), param(c, 'mailboxId'));
+    const { user, mailbox } = await requireMailbox(
+      deps,
+      c,
+      param(c, 'tenantId'),
+      param(c, 'mailboxId'),
+    );
     const message = await findMessage(c, mailbox.mailboxId);
+    await audit(deps, user, mailbox.tenantId, 'message.view', {
+      target: param(c, 'id'),
+      mailboxId: mailbox.mailboxId,
+    });
     const parsed = await parseMime(await deps.files.getObject(message.rawKey), message.messageKey);
     return c.json(detailOf(message, parsed));
   });
 
   app.patch(ENDPOINTS.patchMessage.path, async (c) => {
-    const { mailbox } = await requireMailbox(deps, c, param(c, 'tenantId'), param(c, 'mailboxId'));
+    const { user, mailbox } = await requireMailbox(
+      deps,
+      c,
+      param(c, 'tenantId'),
+      param(c, 'mailboxId'),
+    );
     const message = await findMessage(c, mailbox.mailboxId);
     const patch = await readBody(c, ENDPOINTS.patchMessage.request);
     const updated = await store.updateMessage(
@@ -58,6 +72,13 @@ export function messageRoutes(app: Hono, deps: ApiDeps) {
       patch,
     );
     if (!updated) throw notFound();
+    // Reading and flagging are routine; moving a message to the trash is what an audit looks for.
+    if (patch.folder) {
+      await audit(deps, user, mailbox.tenantId, 'message.update', {
+        target: param(c, 'id'),
+        mailboxId: mailbox.mailboxId,
+      });
+    }
     return c.json(summaryOf(updated));
   });
 
@@ -70,12 +91,21 @@ export function messageRoutes(app: Hono, deps: ApiDeps) {
   });
 
   app.get(ENDPOINTS.attachmentUrl.path, async (c) => {
-    const { mailbox } = await requireMailbox(deps, c, param(c, 'tenantId'), param(c, 'mailboxId'));
+    const { user, mailbox } = await requireMailbox(
+      deps,
+      c,
+      param(c, 'tenantId'),
+      param(c, 'mailboxId'),
+    );
     const message = await findMessage(c, mailbox.mailboxId);
     const attachment = message.attachments[Number(param(c, 'index'))];
     // The key must lie under this mailbox's own attachments, whatever the record says.
     const prefix = `attachments/${mailbox.tenantId}/${mailbox.mailboxId}/`;
     if (!attachment || !attachment.key.startsWith(prefix)) throw notFound();
+    await audit(deps, user, mailbox.tenantId, 'attachment.download', {
+      target: `${param(c, 'id')}#${param(c, 'index')}`,
+      mailboxId: mailbox.mailboxId,
+    });
     return c.json({
       url: await deps.files.presignDownload(attachment.key, attachment.filename, DOWNLOAD_SECONDS),
       expiresInSeconds: DOWNLOAD_SECONDS,
@@ -83,7 +113,12 @@ export function messageRoutes(app: Hono, deps: ApiDeps) {
   });
 
   app.post(ENDPOINTS.sendMessage.path, async (c) => {
-    const { mailbox } = await requireMailbox(deps, c, param(c, 'tenantId'), param(c, 'mailboxId'));
+    const { user, mailbox } = await requireMailbox(
+      deps,
+      c,
+      param(c, 'tenantId'),
+      param(c, 'mailboxId'),
+    );
     const body = await readBody(c, ENDPOINTS.sendMessage.request);
 
     // A mailbox sends only from its own address, on a domain SES has verified for the tenant.
@@ -134,6 +169,10 @@ export function messageRoutes(app: Hono, deps: ApiDeps) {
           id: deps.newId,
         },
       );
+      await audit(deps, user, mailbox.tenantId, 'message.send', {
+        target: messageId(result.receivedAt, result.messageKey),
+        mailboxId: mailbox.mailboxId,
+      });
       return c.json(
         {
           id: messageId(result.receivedAt, result.messageKey),

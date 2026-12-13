@@ -10,6 +10,7 @@ import type {
   MessagePatch,
   Page,
   SentRef,
+  AuditEntry,
   Suppression,
   Tenant,
   ThreadSummary,
@@ -22,6 +23,7 @@ export class MemoryMailStore implements MailStore {
   readonly messages = new Map<string, Message>();
   readonly threads = new Map<string, ThreadSummary>();
   readonly suppressions = new Map<string, Suppression>();
+  readonly audit: AuditEntry[] = [];
   readonly sent = new Map<string, SentRef>();
   readonly tenants = new Map<string, Tenant>();
   readonly members = new Map<string, Member>();
@@ -112,6 +114,17 @@ export class MemoryMailStore implements MailStore {
 
   async listSuppressions(tenantId: string) {
     return [...this.suppressions.values()].filter((entry) => entry.tenantId === tenantId);
+  }
+
+  async putAudit(entry: AuditEntry) {
+    this.audit.push(entry);
+  }
+
+  async listAudit(tenantId: string, options: { limit?: number } = {}) {
+    return this.audit
+      .filter((entry) => entry.tenantId === tenantId)
+      .toSorted((a, b) => b.at.localeCompare(a.at))
+      .slice(0, options.limit ?? 100);
   }
 
   async linkSent(sesMessageId: string, ref: SentRef) {
