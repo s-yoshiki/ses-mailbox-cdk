@@ -1,0 +1,10 @@
+{
+  "account": "678419967477",
+  "region": "ap-northeast-1",
+  "hostedZone": { "name": "s-yoshiki.com", "id": "Z00564596Z02XW80J4W0" },
+  "webDomain": "mail.s-yoshiki.com",
+  "bootstrapDomains": ["mail.s-yoshiki.com"],
+  "mailFromSubdomain": "bounce",
+  "dmarcPolicy": "none",
+  "site": { "name": "SES Mailbox" }
+}

@@ -1,0 +1,25 @@
+packages:
+  - configs/*
+  - apps/*
+  - infra/*
+  - packages/*
+  - scripts/*
+
+onlyBuiltDependencies:
+  - esbuild
+
+catalog:
+  '@duckdb/node-api': '^1.4.0-r.1'
+  '@ls-lint/ls-lint': '2.3.2'
+  '@types/node': '^26.6.11'
+  'aws-cdk': '^2.1149.0'
+  'aws-cdk-lib': '^2.278.0'
+  'constructs': '^10.8.1'
+  'knip': '6.48.0'
+  'oxfmt': '0.80.0'
+  'oxlint': '1.95.0'
+  'tsx': '^4.23.15'
+  'turbo': '^2.11.13'
+  'typescript': '^7.0.2'
+  'vitest': '5.1.2'
+  'zod': '^4.6.7'

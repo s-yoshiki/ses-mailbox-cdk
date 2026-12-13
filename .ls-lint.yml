@@ -1,0 +1,26 @@
+ls:
+  .dir: kebab-case | camelCase | PascalCase | SCREAMING_SNAKE_CASE | regex:\.[a-z]+
+  .md: kebab-case | SCREAMING_SNAKE_CASE | regex:[a-z0-9]+(_[a-z0-9]+)+
+  .yml: kebab-case | regex:[a-z0-9]+(_[a-z0-9]+)+
+  .yaml: kebab-case
+  .json: kebab-case
+  .js: camelCase | PascalCase
+  .ts: kebab-case | camelCase | PascalCase
+  .tsx: camelCase | PascalCase
+  .d.ts: kebab-case | camelCase | PascalCase
+  .config.ts: kebab-case
+  .test.ts: camelCase | PascalCase
+  .spec.ts: camelCase | PascalCase
+  .test.tsx: PascalCase
+  .spec.tsx: PascalCase
+  .css: kebab-case
+  .module.css: kebab-case
+  .html: kebab-case
+
+ignore:
+  - .git
+  - .ls-lint.yml
+  - '**/node_modules'
+  - '**/.turbo'
+  - '**/dist'
+  - '**/cdk.out'

@@ -1,0 +1,9 @@
+{
+  "extends": "@repo/tsconfig/node.json",
+  "compilerOptions": {
+    // The Oxlint and Oxfmt configs are loaded by Node, which needs the extensions.
+    "allowImportingTsExtensions": true,
+    "tsBuildInfoFile": "node_modules/.cache/root.tsbuildinfo"
+  },
+  "include": ["*.config.ts", "configs/oxlint/*.ts"]
+}
