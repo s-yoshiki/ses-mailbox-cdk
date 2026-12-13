@@ -1,0 +1,150 @@
+import { ENDPOINTS, messageId, parseMessageId } from '@repo/api-contract';
+import { parseMime } from '@repo/mail-core';
+import { AllRecipientsSuppressedError, sendMail } from '@repo/mail-send';
+import type { Message } from '@repo/mail-store';
+import type { Context, Hono } from 'hono';
+import { requireMailbox } from './access';
+import type { ApiDeps } from './deps';
+import { ApiError, notFound } from './errors';
+import { detailOf, summaryOf } from './present';
+import { readBody } from './validate';
+
+const FOLDER_NAMES = new Set(['inbox', 'junk', 'trash', 'sent', 'draft', 'archive']);
+const DOWNLOAD_SECONDS = 300;
+
+const param = (c: Context, name: string) => c.req.param(name) ?? '';
+
+export function messageRoutes(app: Hono, deps: ApiDeps) {
+  const { store } = deps;
+
+  async function findMessage(c: Context, mailboxId: string): Promise<Message> {
+    const ref = parseMessageId(decodeURIComponent(param(c, 'id')));
+    if (!ref) throw notFound();
+    const message = await store.getMessage(mailboxId, ref.receivedAt, ref.messageKey);
+    if (!message) throw notFound();
+    return message;
+  }
+
+  app.get(ENDPOINTS.listMessages.path, async (c) => {
+    const { mailbox } = await requireMailbox(deps, c, param(c, 'tenantId'), param(c, 'mailboxId'));
+    const folder = c.req.query('folder') ?? 'inbox';
+    if (!FOLDER_NAMES.has(folder)) throw new ApiError(422, 'invalid_folder');
+    const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 50) || 50, 1), 100);
+    const page = await store.listMessages(mailbox.mailboxId, folder as Message['folder'], {
+      limit,
+      cursor: c.req.query('cursor'),
+    });
+    return c.json({
+      items: page.items.map(summaryOf),
+      ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}),
+    });
+  });
+
+  app.get(ENDPOINTS.getMessage.path, async (c) => {
+    const { mailbox } = await requireMailbox(deps, c, param(c, 'tenantId'), param(c, 'mailboxId'));
+    const message = await findMessage(c, mailbox.mailboxId);
+    const parsed = await parseMime(await deps.files.getObject(message.rawKey), message.messageKey);
+    return c.json(detailOf(message, parsed));
+  });
+
+  app.patch(ENDPOINTS.patchMessage.path, async (c) => {
+    const { mailbox } = await requireMailbox(deps, c, param(c, 'tenantId'), param(c, 'mailboxId'));
+    const message = await findMessage(c, mailbox.mailboxId);
+    const patch = await readBody(c, ENDPOINTS.patchMessage.request);
+    const updated = await store.updateMessage(
+      mailbox.mailboxId,
+      message.receivedAt,
+      message.messageKey,
+      patch,
+    );
+    if (!updated) throw notFound();
+    return c.json(summaryOf(updated));
+  });
+
+  app.get(ENDPOINTS.getThread.path, async (c) => {
+    const { mailbox } = await requireMailbox(deps, c, param(c, 'tenantId'), param(c, 'mailboxId'));
+    const messages = await store.listThread(mailbox.mailboxId, param(c, 'threadId'));
+    return c.json({
+      items: messages.toSorted((a, b) => a.receivedAt.localeCompare(b.receivedAt)).map(summaryOf),
+    });
+  });
+
+  app.get(ENDPOINTS.attachmentUrl.path, async (c) => {
+    const { mailbox } = await requireMailbox(deps, c, param(c, 'tenantId'), param(c, 'mailboxId'));
+    const message = await findMessage(c, mailbox.mailboxId);
+    const attachment = message.attachments[Number(param(c, 'index'))];
+    // The key must lie under this mailbox's own attachments, whatever the record says.
+    const prefix = `attachments/${mailbox.tenantId}/${mailbox.mailboxId}/`;
+    if (!attachment || !attachment.key.startsWith(prefix)) throw notFound();
+    return c.json({
+      url: await deps.files.presignDownload(attachment.key, attachment.filename, DOWNLOAD_SECONDS),
+      expiresInSeconds: DOWNLOAD_SECONDS,
+    });
+  });
+
+  app.post(ENDPOINTS.sendMessage.path, async (c) => {
+    const { mailbox } = await requireMailbox(deps, c, param(c, 'tenantId'), param(c, 'mailboxId'));
+    const body = await readBody(c, ENDPOINTS.sendMessage.request);
+
+    // A mailbox sends only from its own address, on a domain SES has verified for the tenant.
+    const domain = await store.getDomain(
+      mailbox.tenantId,
+      mailbox.address.slice(mailbox.address.lastIndexOf('@') + 1),
+    );
+    if (!domain || domain.status !== 'verified') {
+      throw new ApiError(409, 'domain_not_verified', 'the mailbox domain is not verified yet');
+    }
+
+    let inReplyTo: string | undefined;
+    let references: string[] = [];
+    if (body.inReplyTo) {
+      const ref = parseMessageId(body.inReplyTo);
+      const original =
+        ref && (await store.getMessage(mailbox.mailboxId, ref.receivedAt, ref.messageKey));
+      if (!original) throw new ApiError(422, 'unknown_reply_target');
+      inReplyTo = original.rfcMessageId;
+      references = (
+        await parseMime(await deps.files.getObject(original.rawKey), original.messageKey)
+      ).references;
+    }
+
+    try {
+      const result = await sendMail(
+        {
+          tenantId: mailbox.tenantId,
+          mailboxId: mailbox.mailboxId,
+          ...(deps.now ? { now: deps.now() } : {}),
+          draft: {
+            from: { name: mailbox.name, address: mailbox.address },
+            to: body.to.map((address) => ({ address })),
+            cc: body.cc.map((address) => ({ address })),
+            bcc: body.bcc.map((address) => ({ address })),
+            subject: body.subject,
+            text: body.text,
+            html: body.html,
+            inReplyTo,
+            references,
+          },
+        },
+        { store, sender: deps.sender, storage: deps.sentStorage, id: deps.newId },
+      );
+      return c.json(
+        {
+          id: messageId(result.receivedAt, result.messageKey),
+          threadId: result.threadId,
+          skipped: result.skipped,
+        },
+        201,
+      );
+    } catch (error) {
+      if (error instanceof AllRecipientsSuppressedError) {
+        throw new ApiError(
+          422,
+          'all_recipients_suppressed',
+          'every recipient bounced or complained before',
+        );
+      }
+      throw error;
+    }
+  });
+}

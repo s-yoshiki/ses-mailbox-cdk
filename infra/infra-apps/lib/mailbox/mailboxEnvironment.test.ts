@@ -17,13 +17,13 @@ const stage = new MailboxEnvironment(new App(), 'Test', { config });
 const templateOf = (id: string) => Template.fromStack(stage.node.findChild(id) as Stack);
 
 describe('MailboxEnvironment', () => {
-  it('defines the data, mail and backend stacks', () => {
+  it('defines the data, mail, auth and backend stacks', () => {
     expect(
       stage
         .synth()
         .stacks.map((stack) => stack.stackName)
         .toSorted(),
-    ).toEqual(['Test-Backend', 'Test-Data', 'Test-Mail']);
+    ).toEqual(['Test-Auth', 'Test-Backend', 'Test-Data', 'Test-Mail']);
   });
 
   it('keeps the mail encrypted, private and retained', () => {
@@ -101,5 +101,37 @@ describe('MailboxEnvironment', () => {
 
   it('runs the events Lambda from its queue', () => {
     templateOf('Backend').resourceCountIs('AWS::Lambda::EventSourceMapping', 2);
+  });
+
+  it('is private: no self sign-up, MFA required, invitations only', () => {
+    const template = templateOf('Auth');
+    template.hasResourceProperties('AWS::Cognito::UserPool', {
+      AdminCreateUserConfig: Match.objectLike({ AllowAdminCreateUserOnly: true }),
+      MfaConfiguration: 'ON',
+      EnabledMfas: ['SOFTWARE_TOKEN_MFA'],
+    });
+    template.hasResourceProperties('AWS::Cognito::UserPoolClient', {
+      CallbackURLs: ['https://mail.example.com/', 'http://localhost:5173/'],
+      GenerateSecret: false,
+    });
+  });
+
+  it('puts every API route behind the JWT authorizer', () => {
+    const template = templateOf('Backend');
+    template.hasResourceProperties('AWS::ApiGatewayV2::Authorizer', { AuthorizerType: 'JWT' });
+    template.hasResourceProperties('AWS::ApiGatewayV2::Route', {
+      RouteKey: 'ANY /api/{proxy+}',
+      AuthorizationType: 'JWT',
+    });
+  });
+
+  it("limits the API Lambda's DNS access to the one hosted zone", () => {
+    const [policy] = Object.values(templateOf('Backend').findResources('AWS::IAM::Policy')).filter(
+      (resource) => JSON.stringify(resource).includes('route53:ChangeResourceRecordSets'),
+    );
+    const statement = policy?.Properties.PolicyDocument.Statement.find(
+      (entry: { Action: unknown }) => JSON.stringify(entry.Action).includes('route53'),
+    );
+    expect(JSON.stringify(statement.Resource)).toContain('hostedzone/Z0000000000000000000');
   });
 });

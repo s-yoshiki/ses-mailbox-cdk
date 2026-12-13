@@ -1,4 +1,9 @@
 import { Duration, Stack, type StackProps } from 'aws-cdk-lib';
+import { HttpApi, HttpMethod } from 'aws-cdk-lib/aws-apigatewayv2';
+import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
+import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
+import type { IUserPool, IUserPoolClient } from 'aws-cdk-lib/aws-cognito';
+import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import type { ITable } from 'aws-cdk-lib/aws-dynamodb';
 import type { IKey } from 'aws-cdk-lib/aws-kms';
 import { Architecture, Runtime } from 'aws-cdk-lib/aws-lambda';
@@ -44,17 +49,40 @@ export type BackendStackProps = StackProps & {
   key: IKey;
   ingestQueue: IQueue;
   eventsQueue: IQueue;
+  userPool: IUserPool;
+  userPoolClient: IUserPoolClient;
+  hostedZone: { id: string; name: string };
+  configurationSetName: string;
+  ruleSetName: string;
+  ruleName: string;
+  mailFromSubdomain: string;
 };
 
 /** The queue-driven Lambdas: `ingest` stores each received mail, `events` applies delivery events. */
 export class BackendStack extends Stack {
   readonly ingestFunction: NodejsFunction;
   readonly eventsFunction: NodejsFunction;
+  readonly apiFunction: NodejsFunction;
+  readonly httpApi: HttpApi;
 
   constructor(
     scope: Construct,
     id: string,
-    { table, mailBucket, key, ingestQueue, eventsQueue, ...props }: BackendStackProps,
+    {
+      table,
+      mailBucket,
+      key,
+      ingestQueue,
+      eventsQueue,
+      userPool,
+      userPoolClient,
+      hostedZone,
+      configurationSetName,
+      ruleSetName,
+      ruleName,
+      mailFromSubdomain,
+      ...props
+    }: BackendStackProps,
   ) {
     super(scope, id, props);
 
@@ -83,5 +111,77 @@ export class BackendStack extends Stack {
     this.eventsFunction.addEventSource(
       new SqsEventSource(eventsQueue, { batchSize: 10, reportBatchItemFailures: true }),
     );
+
+    this.apiFunction = appFunction(this, 'Api', {
+      app: 'api',
+      timeout: Duration.seconds(29),
+      memorySize: 1024,
+      environment: {
+        TABLE_NAME: table.tableName,
+        MAIL_BUCKET: mailBucket.bucketName,
+        USER_POOL_ID: userPool.userPoolId,
+        HOSTED_ZONE_ID: hostedZone.id,
+        HOSTED_ZONE_NAME: hostedZone.name,
+        CONFIGURATION_SET: configurationSetName,
+        RULE_SET: ruleSetName,
+        RULE_NAME: ruleName,
+        MAIL_FROM_SUBDOMAIN: mailFromSubdomain,
+      },
+    });
+    table.grantReadWriteData(this.apiFunction);
+    mailBucket.grantRead(this.apiFunction, 'raw/*');
+    mailBucket.grantRead(this.apiFunction, 'attachments/*');
+    mailBucket.grantReadWrite(this.apiFunction, 'sent/*');
+    key.grantEncryptDecrypt(this.apiFunction);
+
+    const partition = this.partition;
+    const sesArn = (resource: string) =>
+      `arn:${partition}:ses:${this.region}:${this.account}:${resource}`;
+    this.apiFunction.addToRolePolicy(
+      new PolicyStatement({
+        // Sending, and setting up a domain's identity (DKIM, MAIL FROM).
+        actions: [
+          'ses:SendEmail',
+          'ses:CreateEmailIdentity',
+          'ses:GetEmailIdentity',
+          'ses:PutEmailIdentityMailFromAttributes',
+          'ses:PutEmailIdentityConfigurationSetAttributes',
+        ],
+        resources: [sesArn('identity/*'), sesArn(`configuration-set/${configurationSetName}`)],
+      }),
+    );
+    this.apiFunction.addToRolePolicy(
+      new PolicyStatement({
+        // SES's receipt rule actions take no resource-level permissions.
+        actions: ['ses:DescribeReceiptRule', 'ses:UpdateReceiptRule'],
+        resources: ['*'],
+      }),
+    );
+    this.apiFunction.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['route53:ChangeResourceRecordSets'],
+        resources: [`arn:${partition}:route53:::hostedzone/${hostedZone.id}`],
+      }),
+    );
+    this.apiFunction.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['cognito-idp:AdminCreateUser', 'cognito-idp:AdminGetUser'],
+        resources: [userPool.userPoolArn],
+      }),
+    );
+
+    // API Gateway checks the token; the Lambda trusts the claims it forwards.
+    this.httpApi = new HttpApi(this, 'HttpApi', {
+      defaultAuthorizer: new HttpJwtAuthorizer(
+        'Jwt',
+        `https://cognito-idp.${this.region}.amazonaws.com/${userPool.userPoolId}`,
+        { jwtAudience: [userPoolClient.userPoolClientId] },
+      ),
+    });
+    this.httpApi.addRoutes({
+      path: '/api/{proxy+}',
+      methods: [HttpMethod.ANY],
+      integration: new HttpLambdaIntegration('ApiIntegration', this.apiFunction),
+    });
   }
 }

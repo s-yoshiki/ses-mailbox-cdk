@@ -22,6 +22,8 @@ export type SendResult = {
   messageKey: string;
   rfcMessageId: string;
   threadId: string;
+  /** When the message was recorded; with `messageKey` it addresses the message. */
+  receivedAt: string;
   /** Recipients left out because they bounced or complained before. */
   skipped: string[];
 };
@@ -92,5 +94,5 @@ export async function sendMail(
     await store.setDeliveryStatus({ tenantId, mailboxId, receivedAt, messageKey }, 'failed');
     throw error;
   }
-  return { messageKey, rfcMessageId, threadId, skipped: suppressed };
+  return { messageKey, rfcMessageId, threadId, receivedAt, skipped: suppressed };
 }

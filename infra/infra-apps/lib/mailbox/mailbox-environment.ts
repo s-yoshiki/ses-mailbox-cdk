@@ -1,6 +1,7 @@
 import { Stage, type StageProps } from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
 import type { Config } from './config';
+import { AuthStack } from './stacks/auth-stack';
 import { BackendStack } from './stacks/backend-stack';
 import { DataStack } from './stacks/data-stack';
 import { MailStack } from './stacks/mail-stack';
@@ -25,6 +26,12 @@ export class MailboxEnvironment extends Stage {
       mailBucket: data.mailBucket,
     });
 
+    const auth = new AuthStack(this, 'Auth', {
+      env,
+      webDomain: config.webDomain,
+      siteName: config.site.name,
+    });
+
     new BackendStack(this, 'Backend', {
       env,
       table: data.table,
@@ -32,6 +39,13 @@ export class MailboxEnvironment extends Stage {
       key: data.key,
       ingestQueue: mail.ingestQueue,
       eventsQueue: mail.eventsQueue,
+      userPool: auth.userPool,
+      userPoolClient: auth.client,
+      hostedZone: config.hostedZone,
+      configurationSetName: mail.configurationSet.configurationSetName,
+      ruleSetName: mail.ruleSet.receiptRuleSetName,
+      ruleName: mail.ruleName,
+      mailFromSubdomain: config.mailFromSubdomain,
     });
   }
 }

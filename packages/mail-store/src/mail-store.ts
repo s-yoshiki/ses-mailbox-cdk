@@ -1,12 +1,16 @@
 import type {
   AddressRoute,
   DeliveryStatus,
+  DomainRecord,
   Folder,
   MailboxRecord,
+  Member,
   Message,
+  MessagePatch,
   Page,
   SentRef,
   Suppression,
+  Tenant,
   ThreadSummary,
 } from './types';
 
@@ -38,8 +42,37 @@ export interface MailStore {
   /** Which of the addresses the tenant must not send to. */
   findSuppressed(tenantId: string, addresses: string[]): Promise<string[]>;
   removeSuppression(tenantId: string, address: string): Promise<void>;
+  listSuppressions(tenantId: string): Promise<Suppression[]>;
   /** Remembers which message SES's ID belongs to, so a delivery event can find it. */
   linkSent(sesMessageId: string, ref: SentRef): Promise<void>;
   findSent(sesMessageId: string): Promise<SentRef | undefined>;
   setDeliveryStatus(ref: SentRef & { mailboxId: string }, status: DeliveryStatus): Promise<void>;
+
+  putTenant(tenant: Tenant): Promise<void>;
+  getTenant(tenantId: string): Promise<Tenant | undefined>;
+
+  /** Adds or changes a member. Writes both the tenant's list and the user's list of tenants. */
+  putMember(member: Member): Promise<void>;
+  getMember(tenantId: string, userId: string): Promise<Member | undefined>;
+  listMembers(tenantId: string): Promise<Member[]>;
+  /** The tenants a user belongs to, with the user's role in each. */
+  listMembershipsOfUser(userId: string): Promise<Member[]>;
+  removeMember(tenantId: string, userId: string): Promise<void>;
+
+  /** Gives a domain to a tenant. False when another tenant (or this one) already has it. */
+  claimDomain(domain: DomainRecord): Promise<boolean>;
+  getDomain(tenantId: string, domain: string): Promise<DomainRecord | undefined>;
+  listDomains(tenantId: string): Promise<DomainRecord[]>;
+  /** Which tenant owns a domain, or none. */
+  findDomainOwner(domain: string): Promise<string | undefined>;
+  setDomainStatus(tenantId: string, domain: string, status: DomainRecord['status']): Promise<void>;
+
+  listMailboxes(tenantId: string): Promise<MailboxRecord[]>;
+  /** Changes flags, folder or labels of a message and keeps the thread's unread count right. */
+  updateMessage(
+    mailboxId: string,
+    receivedAt: string,
+    messageKey: string,
+    patch: MessagePatch,
+  ): Promise<Message | undefined>;
 }

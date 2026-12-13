@@ -2,12 +2,16 @@ import type { MailStore } from './mail-store';
 import type {
   AddressRoute,
   DeliveryStatus,
+  DomainRecord,
   Folder,
   MailboxRecord,
+  Member,
   Message,
+  MessagePatch,
   Page,
   SentRef,
   Suppression,
+  Tenant,
   ThreadSummary,
 } from './types';
 
@@ -19,6 +23,9 @@ export class MemoryMailStore implements MailStore {
   readonly threads = new Map<string, ThreadSummary>();
   readonly suppressions = new Map<string, Suppression>();
   readonly sent = new Map<string, SentRef>();
+  readonly tenants = new Map<string, Tenant>();
+  readonly members = new Map<string, Member>();
+  readonly domains = new Map<string, DomainRecord>();
 
   async resolveAddress(lookupKeys: string[]) {
     for (const key of lookupKeys) {
@@ -103,6 +110,10 @@ export class MemoryMailStore implements MailStore {
     this.suppressions.delete(`${tenantId}/${address}`);
   }
 
+  async listSuppressions(tenantId: string) {
+    return [...this.suppressions.values()].filter((entry) => entry.tenantId === tenantId);
+  }
+
   async linkSent(sesMessageId: string, ref: SentRef) {
     this.sent.set(sesMessageId, ref);
   }
@@ -116,5 +127,87 @@ export class MemoryMailStore implements MailStore {
     const message = this.messages.get(key);
     if (!message) throw new Error('no such message');
     this.messages.set(key, { ...message, deliveryStatus: status });
+  }
+
+  async putTenant(tenant: Tenant) {
+    this.tenants.set(tenant.tenantId, tenant);
+  }
+
+  async getTenant(tenantId: string) {
+    return this.tenants.get(tenantId);
+  }
+
+  async putMember(member: Member) {
+    this.members.set(`${member.tenantId}/${member.userId}`, member);
+  }
+
+  async getMember(tenantId: string, userId: string) {
+    return this.members.get(`${tenantId}/${userId}`);
+  }
+
+  async listMembers(tenantId: string) {
+    return [...this.members.values()].filter((member) => member.tenantId === tenantId);
+  }
+
+  async listMembershipsOfUser(userId: string) {
+    return [...this.members.values()].filter((member) => member.userId === userId);
+  }
+
+  async removeMember(tenantId: string, userId: string) {
+    this.members.delete(`${tenantId}/${userId}`);
+  }
+
+  async claimDomain(domain: DomainRecord) {
+    if ([...this.domains.values()].some((entry) => entry.domain === domain.domain)) return false;
+    this.domains.set(`${domain.tenantId}/${domain.domain}`, domain);
+    return true;
+  }
+
+  async getDomain(tenantId: string, domain: string) {
+    return this.domains.get(`${tenantId}/${domain}`);
+  }
+
+  async listDomains(tenantId: string) {
+    return [...this.domains.values()].filter((entry) => entry.tenantId === tenantId);
+  }
+
+  async findDomainOwner(domain: string) {
+    return [...this.domains.values()].find((entry) => entry.domain === domain)?.tenantId;
+  }
+
+  async setDomainStatus(tenantId: string, domain: string, status: DomainRecord['status']) {
+    const entry = this.domains.get(`${tenantId}/${domain}`);
+    if (entry) this.domains.set(`${tenantId}/${domain}`, { ...entry, status });
+  }
+
+  async listMailboxes(tenantId: string) {
+    return [...this.mailboxes.values()].filter((mailbox) => mailbox.tenantId === tenantId);
+  }
+
+  async updateMessage(
+    mailboxId: string,
+    receivedAt: string,
+    messageKey: string,
+    patch: MessagePatch,
+  ) {
+    const key = `${mailboxId}/${receivedAt}/${messageKey}`;
+    const message = this.messages.get(key);
+    if (!message) return undefined;
+    const updated = {
+      ...message,
+      ...(patch.read === undefined ? {} : { read: patch.read }),
+      ...(patch.starred === undefined ? {} : { starred: patch.starred }),
+      ...(patch.folder === undefined ? {} : { folder: patch.folder }),
+      ...(patch.labels === undefined ? {} : { labels: patch.labels }),
+    };
+    this.messages.set(key, updated);
+    const thread = this.threads.get(`${mailboxId}/${message.threadId}`);
+    if (thread && patch.read !== undefined && patch.read !== message.read) {
+      this.threads.set(`${mailboxId}/${message.threadId}`, {
+        ...thread,
+        unread: Math.max(0, thread.unread + (patch.read ? -1 : 1)),
+      });
+    }
+    return updated;
   }
 }
