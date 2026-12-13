@@ -1,0 +1,20 @@
+Message-ID: <a1@example.org>
+From: =?UTF-8?B?5bGx55Sw?= <Yamada@Example.org>
+To: Team <team@mail.example.com>
+Subject: =?UTF-8?B?6KuL5rGC5pu444Gu44GU6YCB5LuY?=
+Date: Tue, 01 Dec 2026 09:00:00 +0900
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b"
+
+--b
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: base64
+
+5YWI5pyI5YiG44Gu6KuL5rGC5pu444KS5re75LuY44GX44G+44GZ44CC
+--b
+Content-Type: text/csv; name="invoice.csv"
+Content-Disposition: attachment; filename="invoice.csv"
+
+id,amount
+1,1000
+--b--

@@ -155,3 +155,9 @@ pnpm workspace + Turborepo、`catalog:` で依存統一、oxlint/oxfmt、knip、
 - `ap-northeast-1` が SES 受信に対応していることの再確認(フェーズ 0 の最初に AWS ドキュメントで確認。非対応の場合は Mail スタックだけ受信対応リージョンへ移し、`sesRegion` 設定で切り替える。設計上は対応済み)。
 - SES 受信リージョン。
 - 課金・プランの有無(テナントの上限だけ先に持つ)。
+
+## 12. 実装メモ(フェーズ 1)
+
+- 受信は SES の S3 アクション(`raw/`)が SNS トピックにも通知し、SQS(+DLQ)→ `ingest` Lambda に渡す。通知には受信者と SPF/DKIM/DMARC/スパム/ウイルスの判定が入る。
+- 受信者から `ADDR#<address>` を引いてメールボックスを決める。完全一致、`+tag` を除いたアドレス、`*@domain`(キャッチオール)の順。見つからない受信者は警告ログだけ残し、生メールは S3 に残る。
+- `sesRegion` は当面 `region` と同じ値だけ受け付ける(ingest が SES のキューを同じリージョンで読むため)。

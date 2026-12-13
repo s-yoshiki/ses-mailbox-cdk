@@ -1,0 +1,19 @@
+import type { Folder } from './types';
+
+export const keys = {
+  address: (address: string) => ({ pk: `ADDR#${address}`, sk: 'META' }),
+  tenant: (tenantId: string) => ({ pk: `T#${tenantId}`, sk: 'META' }),
+  mailbox: (tenantId: string, mailboxId: string) => ({
+    pk: `T#${tenantId}`,
+    sk: `MBX#${mailboxId}`,
+  }),
+  message: (mailboxId: string, receivedAt: string, messageKey: string) => ({
+    pk: `MBX#${mailboxId}`,
+    sk: `MSG#${receivedAt}#${messageKey}`,
+  }),
+  thread: (mailboxId: string, threadId: string) => ({
+    pk: `MBX#${mailboxId}`,
+    sk: `THR#${threadId}`,
+  }),
+  folder: (mailboxId: string, folder: Folder) => `MBX#${mailboxId}#${folder}`,
+};

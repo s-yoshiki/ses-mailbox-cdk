@@ -30,6 +30,13 @@ const ConfigSchema = z
   .superRefine((config, ctx) => {
     const inZone = (name: string) =>
       name === config.hostedZone.name || name.endsWith(`.${config.hostedZone.name}`);
+    if (config.sesRegion && config.sesRegion !== config.region) {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          "sesRegion must equal region: the ingest Lambda reads SES's queue in its own region",
+      });
+    }
     for (const name of [config.webDomain, ...config.bootstrapDomains]) {
       if (!inZone(name)) {
         ctx.addIssue({

@@ -17,13 +17,13 @@ const stage = new MailboxEnvironment(new App(), 'Test', { config });
 const templateOf = (id: string) => Template.fromStack(stage.node.findChild(id) as Stack);
 
 describe('MailboxEnvironment', () => {
-  it('defines the data and mail stacks', () => {
+  it('defines the data, mail and backend stacks', () => {
     expect(
       stage
         .synth()
         .stacks.map((stack) => stack.stackName)
         .toSorted(),
-    ).toEqual(['Test-Data', 'Test-Mail']);
+    ).toEqual(['Test-Backend', 'Test-Data', 'Test-Mail']);
   });
 
   it('keeps the mail encrypted, private and retained', () => {
@@ -52,6 +52,35 @@ describe('MailboxEnvironment', () => {
       Type: 'TXT',
       Name: '_dmarc.mail.example.com.',
       ResourceRecords: ['"v=DMARC1; p=none"'],
+    });
+  });
+
+  it('stores mail from SES in S3 with a notification, and activates the rule set', () => {
+    const template = templateOf('Mail');
+    template.hasResourceProperties('AWS::SES::ReceiptRule', {
+      Rule: Match.objectLike({
+        Recipients: ['mail.example.com', 'team.example.com'],
+        Actions: [Match.objectLike({ S3Action: Match.objectLike({ ObjectKeyPrefix: 'raw/' }) })],
+      }),
+    });
+    template.hasResourceProperties('Custom::AWS', Match.objectLike({ Create: Match.anyValue() }));
+  });
+
+  it('retries a failing mail five times, then keeps it in the dead-letter queue', () => {
+    templateOf('Mail').hasResourceProperties('AWS::SQS::Queue', {
+      RedrivePolicy: Match.objectLike({ maxReceiveCount: 5 }),
+    });
+  });
+
+  it('feeds the ingest Lambda from the queue with partial batch failures', () => {
+    const template = templateOf('Backend');
+    template.hasResourceProperties('AWS::Lambda::EventSourceMapping', {
+      FunctionResponseTypes: ['ReportBatchItemFailures'],
+      BatchSize: 10,
+    });
+    template.hasResourceProperties('AWS::Lambda::Function', {
+      Architectures: ['arm64'],
+      Runtime: 'nodejs22.x',
     });
   });
 });
