@@ -131,11 +131,11 @@ describe('MailboxEnvironment', () => {
     templateOf('Backend').resourceCountIs('AWS::Lambda::EventSourceMapping', 2);
   });
 
-  it('is private: no self sign-up, MFA required, invitations only', () => {
+  it('is private: no self sign-up, MFA optional, invitations only', () => {
     const template = templateOf('Auth');
     template.hasResourceProperties('AWS::Cognito::UserPool', {
       AdminCreateUserConfig: Match.objectLike({ AllowAdminCreateUserOnly: true }),
-      MfaConfiguration: 'ON',
+      MfaConfiguration: 'OPTIONAL',
       EnabledMfas: ['SOFTWARE_TOKEN_MFA'],
     });
     template.hasResourceProperties('AWS::Cognito::UserPoolClient', {
@@ -216,6 +216,21 @@ describe('MailboxEnvironment', () => {
   it('leaves the web stacks out until the app is built', () => {
     const bare = new MailboxEnvironment(new App(), 'Bare', { config });
     expect(bare.synth().stacks.map((stack) => stack.stackName)).not.toContain('Bare-Web');
+  });
+
+  it('signs in with managed login, where a passkey may replace the password', () => {
+    const template = templateOf('Auth');
+    template.hasResourceProperties('AWS::Cognito::UserPool', {
+      Policies: Match.objectLike({
+        SignInPolicy: { AllowedFirstAuthFactors: ['PASSWORD', 'WEB_AUTHN'] },
+      }),
+      WebAuthnRelyingPartyID: 'mbx-111111111111.auth.ap-northeast-1.amazoncognito.com',
+      WebAuthnUserVerification: 'required',
+      WebAuthnFactorConfiguration: 'MULTI_FACTOR_WITH_USER_VERIFICATION',
+      MfaConfiguration: 'OPTIONAL',
+    });
+    template.hasResourceProperties('AWS::Cognito::UserPoolDomain', { ManagedLoginVersion: 2 });
+    template.resourceCountIs('AWS::Cognito::ManagedLoginBranding', 1);
   });
 
   describe('monitoring', () => {

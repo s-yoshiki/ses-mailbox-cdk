@@ -51,7 +51,7 @@
    - アプリ内の文言・サイト名・ロゴは `site` 設定(name, logo)に外出しし、固有名をハードコードしない。
 
 7. **非公開運用(一般公開しない)**:
-   - Cognito のセルフサインアップを無効にし、管理者の招待のみでユーザーを作る。MFA(TOTP)を必須にする。
+   - Cognito のセルフサインアップを無効にし、管理者の招待のみでユーザーを作る。MFA(TOTP)は任意で、パスキーでもサインインできる(ADR 0004)。
    - Web は `noindex`(robots + `X-Robots-Tag`)。API はすべて JWT 必須で、公開エンドポイントは持たない。
    - 追加の入口制限が必要なら、CloudFront の WAF(IP 許可リスト)を設定でオン/オフできるようにする(既定はオフ。WAF は固定費がかかる)。
 8. **`mail.s-yoshiki.com` の DNS**: 同じ名前に MX(受信)と A/AAAA エイリアス(CloudFront)を置く。レコード種別が異なるので共存できる(CNAME は使わない)。MAIL FROM は衝突を避けて `bounce.mail.s-yoshiki.com`、DKIM は SES が発行する `*._domainkey.mail.s-yoshiki.com`。送信元アドレスは `@mail.s-yoshiki.com`。DMARC は `_dmarc.mail.s-yoshiki.com` に `p=none` で開始し、配信が安定したら引き上げる。
@@ -176,7 +176,7 @@ pnpm workspace + Turborepo、`catalog:` で依存統一、oxlint/oxfmt、knip、
 - 添付の署名付き URL は、メールボックス自身の `attachments/<tenant>/<mailbox>/` 配下のキーだけ発行する(レコードが別の場所を指していても発行しない)。
 - 送信は、メールボックスの自分のアドレスからだけ、検証済みドメインでだけ。
 - ドメイン追加は SES の ID 作成、MAIL FROM、受信ルールへの追加、Route 53 のレコード作成(管理対象ゾーン内のみ)を API が行う。管理外のドメインは必要なレコードを返す。ドメインはテナント間で一意。
-- 認証は Cognito(セルフサインアップなし、TOTP 必須、管理者の招待のみ)。最初のテナントとオーナーは `scripts/create-tenant`(`docs/ops/aws-bootstrap.md`)。
+- 認証は Cognito(セルフサインアップなし、MFA(TOTP)は任意、パスキー可、管理者の招待のみ)。最初のテナントとオーナーは `scripts/create-tenant`(`docs/ops/aws-bootstrap.md`)。
 - 既知の制約: メールボックスのアドレス重複チェックは書き込み前の確認で、同時作成の競合までは防いでいない(管理者の操作のみのため許容)。
 
 ## 15. 実装メモ(フェーズ 4)
