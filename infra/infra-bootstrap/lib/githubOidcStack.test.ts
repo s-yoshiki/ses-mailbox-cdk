@@ -39,6 +39,21 @@ describe('GithubOidcStack', () => {
     // default on a busy CI runner.
   }, 30_000);
 
+  it("uses the account's existing provider instead of creating one", () => {
+    const t = Template.fromStack(
+      new GithubOidcStack(new App(), 'Oidc', {
+        env: { account: '111111111111', region: 'ap-northeast-1' },
+        repository: 'owner/repo',
+        branches: ['main'],
+        useExistingProvider: true,
+      }),
+    );
+    t.resourceCountIs('AWS::IAM::OIDCProvider', 0);
+    expect(JSON.stringify(t.toJSON())).toContain(
+      'oidc-provider/token.actions.githubusercontent.com',
+    );
+  });
+
   it('trusts the immutable subject when a prefix with IDs is given', () => {
     template(undefined, 'repo:owner@1/repo@2').hasResourceProperties('AWS::IAM::Role', {
       AssumeRolePolicyDocument: {

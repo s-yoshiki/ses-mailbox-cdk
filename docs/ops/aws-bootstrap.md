@@ -9,10 +9,10 @@
    ```
 3. GitHub Actions 用のロールをデプロイする:
    ```bash
-   pnpm --filter @repo/infra-bootstrap deploy
+   pnpm --filter @repo/infra-bootstrap run deploy
    ```
 4. 出力された `DeployRoleArn` を、GitHub のリポジトリ変数 `AWS_ROLE_ARN` に設定する。
-5. リポジトリが immutable な OIDC subject を使う場合は、`infra/infra-bootstrap/bin/bootstrap.ts` に `subjectPrefix` を設定する。
+5. このリポジトリは immutable な OIDC subject を使うので、`infra/infra-bootstrap/bin/bootstrap.ts` に `subjectPrefix` を設定済み。アカウントには GitHub の OIDC プロバイダー(1 アカウントに 1 つ)が既にあるため、`useExistingProvider: true` で既存のものを使う。別アカウントで初めて作るときは外す。
 6. SES の本番送信にはサンドボックス解除の申請が必要。早めに申請する(コンソールの SES > Account dashboard)。
 7. `s-yoshiki.com` のルートの MX/SPF は変更しない。この基盤が書くのは `mail.s-yoshiki.com` 配下のレコードだけ。
 
