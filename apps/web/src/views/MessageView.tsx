@@ -1,11 +1,23 @@
 import type { Folder } from '@repo/api-contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import {
+  Archive,
+  ArrowLeft,
+  ArrowUpRight,
+  Mail,
+  ShieldAlert,
+  Reply,
+  Star,
+  Trash2,
+  TriangleAlert,
+} from 'lucide-react';
 import { useEffect } from 'react';
 import { callApi } from '../lib/api';
 import { formatSize, personLabel } from '../lib/format';
 import { MAIL_SANDBOX, mailDocument } from '../lib/html';
 import { keys } from '../lib/queries';
+import styles from './mail.module.css';
 
 type Props = { tenantId: string; mailboxId: string; id: string; folder: string };
 
@@ -18,7 +30,6 @@ export function MessageView({ tenantId, mailboxId, id, folder }: Props) {
     queryFn: () => callApi('getMessage', { params }),
   });
   const message = query.data;
-
   const invalidateLists = () =>
     queryClient.invalidateQueries({ queryKey: ['messages', tenantId, mailboxId] });
   const patch = useMutation({
@@ -26,15 +37,14 @@ export function MessageView({ tenantId, mailboxId, id, folder }: Props) {
       callApi('patchMessage', { params, body }),
     onSuccess: () => {
       void invalidateLists();
+      void queryClient.invalidateQueries({ queryKey: ['search', tenantId] });
       void queryClient.invalidateQueries({ queryKey: keys.message(tenantId, mailboxId, id) });
     },
   });
-
-  // Opening a message reads it.
   const unread = message !== undefined && !message.read;
   useEffect(() => {
-    if (unread) patch.mutate({ read: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (unread)
+      patch.mutate({ read: true }); /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [unread, id]);
 
   const thread = useQuery({
@@ -43,7 +53,6 @@ export function MessageView({ tenantId, mailboxId, id, folder }: Props) {
       callApi('getThread', { params: { tenantId, mailboxId, threadId: message!.threadId } }),
     enabled: message !== undefined,
   });
-
   const download = useMutation({
     mutationFn: async (index: number) => {
       const { url } = await callApi('attachmentUrl', {
@@ -69,92 +78,146 @@ export function MessageView({ tenantId, mailboxId, id, folder }: Props) {
     flags && (flags.dmarc === 'FAIL' || flags.spf === 'FAIL' || flags.dkim === 'FAIL');
 
   return (
-    <article className="message">
-      <header>
-        <h2>{message.subject || '(件名なし)'}</h2>
-        <p>
-          <strong>{personLabel(message.from)}</strong>{' '}
-          <span className="muted">&lt;{message.from?.address}&gt;</span>
-        </p>
-        <p className="muted">
-          宛先: {message.to.map((person) => person.address).join(', ')}
-          {message.cc.length > 0 &&
-            ` / Cc: ${message.cc.map((person) => person.address).join(', ')}`}
-          {' · '}
-          {new Date(message.receivedAt).toLocaleString('ja-JP')}
-        </p>
-        {suspicious && (
-          <p className="warning" role="alert">
-            送信元の認証に失敗しています(SPF / DKIM / DMARC)。なりすましの可能性があります。
-          </p>
-        )}
-        <div className="actions">
+    <article className={styles.message}>
+      <header className={styles.readingHeader}>
+        <div className={styles.messageTitleRow}>
+          <h2>{message.subject || '(件名なし)'}</h2>
+          <div className={styles.headerTools}>
+            <button
+              title="未読にする"
+              aria-label="未読にする"
+              onClick={() =>
+                patch.mutate(
+                  { read: false },
+                  {
+                    onSuccess: () =>
+                      void navigate({ to: '.', search: (prev) => ({ ...prev, m: undefined }) }),
+                  },
+                )
+              }
+            >
+              <Mail size={17} />
+            </button>
+            <button
+              title={message.starred ? 'スターを外す' : 'スターを付ける'}
+              aria-label={message.starred ? 'スターを外す' : 'スターを付ける'}
+              onClick={() => patch.mutate({ starred: !message.starred })}
+            >
+              <Star size={17} fill={message.starred ? 'currentColor' : 'none'} />
+            </button>
+            {folder !== 'archive' && (
+              <button title="アーカイブ" aria-label="アーカイブ" onClick={() => move('archive')}>
+                <Archive size={17} />
+              </button>
+            )}
+            {folder === 'trash' || folder === 'junk' ? (
+              <button title="受信箱へ戻す" aria-label="受信箱へ戻す" onClick={() => move('inbox')}>
+                <ArrowLeft size={17} />
+              </button>
+            ) : (
+              <button title="削除" aria-label="削除" onClick={() => move('trash')}>
+                <Trash2 size={17} />
+              </button>
+            )}
+            {folder !== 'junk' && (
+              <button title="迷惑メール" aria-label="迷惑メール" onClick={() => move('junk')}>
+                <ShieldAlert size={17} />
+              </button>
+            )}
+          </div>
+        </div>
+        <div className={styles.senderBlock}>
+          <span className={styles.avatarLarge}>
+            {(message.from?.name || message.from?.address || '?').slice(0, 1).toUpperCase()}
+          </span>
+          <div className={styles.senderDetails}>
+            <div className={styles.senderLine}>
+              <strong>{personLabel(message.from)}</strong>
+              <span className="muted">&lt;{message.from?.address}&gt;</span>
+            </div>
+            <div className={styles.recipientLine}>
+              宛先: {message.to.map((person) => person.address).join(', ')}
+              {message.cc.length > 0 &&
+                ` · Cc: ${message.cc.map((person) => person.address).join(', ')}`}
+            </div>
+          </div>
+          <time className={styles.messageDate}>
+            {new Date(message.receivedAt).toLocaleString('ja-JP')}
+          </time>
           <button
+            className={styles.replyIcon}
+            title="返信"
+            aria-label="返信"
             onClick={() =>
               void navigate({ to: '.', search: (previous) => ({ ...previous, compose: 'reply' }) })
             }
           >
-            返信
+            <Reply size={17} />
           </button>
-          <button onClick={() => patch.mutate({ starred: !message.starred })}>
-            {message.starred ? '★ 外す' : '☆ スター'}
-          </button>
-          <button onClick={() => patch.mutate({ read: false })}>未読にする</button>
-          {folder !== 'archive' && <button onClick={() => move('archive')}>アーカイブ</button>}
-          {folder !== 'junk' && <button onClick={() => move('junk')}>迷惑メール</button>}
-          {folder === 'trash' || folder === 'junk' ? (
-            <button onClick={() => move('inbox')}>受信箱へ戻す</button>
-          ) : (
-            <button onClick={() => move('trash')}>削除</button>
-          )}
         </div>
-      </header>
-
-      {message.html ? (
-        <iframe
-          title="メール本文"
-          className="body-html"
-          sandbox={MAIL_SANDBOX}
-          srcDoc={mailDocument(message.html)}
-        />
-      ) : (
-        <pre className="body-text">{message.text}</pre>
-      )}
-
-      {message.attachments.length > 0 && (
-        <ul className="attachments">
-          {message.attachments.map((attachment) => (
-            <li key={attachment.index}>
+        {suspicious && (
+          <p className={`warning ${styles.authWarning}`} role="alert">
+            <TriangleAlert size={17} />
+            送信元の認証に失敗しています (SPF / DKIM / DMARC)。なりすましの可能性があります。
+          </p>
+        )}
+        {message.attachments.length > 0 && (
+          <div className={styles.attachments}>
+            {message.attachments.map((attachment) => (
               <button
+                className={styles.attachment}
+                key={attachment.index}
                 onClick={() => download.mutate(attachment.index)}
                 disabled={download.isPending}
               >
-                📎 {attachment.filename}{' '}
-                <span className="muted">({formatSize(attachment.size)})</span>
+                <ArrowUpRight size={16} />
+                <span>
+                  <strong>{attachment.filename}</strong>
+                  <small>{formatSize(attachment.size)}</small>
+                </span>
               </button>
-            </li>
-          ))}
-        </ul>
+            ))}
+          </div>
+        )}
+      </header>
+
+      {(patch.error || download.error) && (
+        <p className="warning" role="alert">
+          {(patch.error ?? download.error)?.message}
+        </p>
       )}
+      <div className={styles.bodyWrap}>
+        {message.html ? (
+          <iframe
+            title="メール本文"
+            className={styles.bodyHtml}
+            sandbox={MAIL_SANDBOX}
+            srcDoc={mailDocument(message.html)}
+          />
+        ) : (
+          <pre className={styles.bodyText}>{message.text}</pre>
+        )}
+      </div>
 
       {thread.data && thread.data.items.length > 1 && (
-        <section className="thread">
-          <h3>このスレッド({thread.data.items.length} 通)</h3>
+        <details className={styles.thread}>
+          <summary>このスレッド ({thread.data.items.length} 通)</summary>
           <ul>
             {thread.data.items.map((entry) => (
               <li key={entry.id}>
                 <button
-                  className={entry.id === id ? 'selected' : undefined}
+                  className={entry.id === id ? styles.threadCurrent : ''}
                   onClick={() =>
                     void navigate({ to: '.', search: (previous) => ({ ...previous, m: entry.id }) })
                   }
                 >
-                  {personLabel(entry.from)} — {new Date(entry.receivedAt).toLocaleString('ja-JP')}
+                  <span className={styles.threadSender}>{personLabel(entry.from)}</span>
+                  <time>{new Date(entry.receivedAt).toLocaleString('ja-JP')}</time>
                 </button>
               </li>
             ))}
           </ul>
-        </section>
+        </details>
       )}
     </article>
   );

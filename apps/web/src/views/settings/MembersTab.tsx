@@ -1,6 +1,8 @@
+import styles from './settings.module.css';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { callApi } from '../../lib/api';
+import { ConfirmAction } from './ConfirmAction';
 
 const ROLES = { owner: 'オーナー', admin: '管理者', member: 'メンバー' } as const;
 
@@ -55,7 +57,11 @@ export function MembersTab({ tenantId, isOwner }: { tenantId: string; isOwner: b
           {members.data?.items.map((member) => (
             <tr key={member.userId}>
               <td>{member.email}</td>
-              <td>{ROLES[member.role]}</td>
+              <td>
+                <span className={styles.badge} data-status={member.role}>
+                  {ROLES[member.role]}
+                </span>
+              </td>
               <td>
                 {member.role === 'member'
                   ? member.mailboxIds
@@ -67,14 +73,12 @@ export function MembersTab({ tenantId, isOwner }: { tenantId: string; isOwner: b
                   : 'すべて'}
               </td>
               <td>
-                <button
-                  onClick={() =>
-                    confirm(`${member.email} をこのテナントから外しますか?`) &&
-                    remove.mutate(member.userId)
-                  }
-                >
-                  外す
-                </button>
+                <ConfirmAction
+                  label="外す"
+                  title="メンバーを外しますか?"
+                  description={`${member.email} はこのテナントのメールボックスにアクセスできなくなります。`}
+                  onConfirm={() => remove.mutate(member.userId)}
+                />
               </td>
             </tr>
           ))}
