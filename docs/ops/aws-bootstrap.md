@@ -27,4 +27,4 @@ TABLE_NAME=<DataStack のテーブル名> USER_POOL_ID=<AuthStack のユーザ�
   --domain mail.s-yoshiki.com --mailbox "team@mail.s-yoshiki.com:Team"
 ```
 
-オーナーには Cognito から招待メール(仮パスワード)が届く。初回のサインインで認証アプリ(TOTP)の登録が必須になる。以降の招待・ドメイン追加・メールボックス作成は Web UI から行う。
+オーナーには Cognito から招待メール(仮パスワード)が届く。初回のサインインでは仮パスワードを変更する。認証アプリ(TOTP)とパスキーの登録は任意で、サインイン後に自分で行う(ADR 0004)。オーナーと管理者には、どちらかの登録を運用で求める。以降の招待・ドメイン追加・メールボックス作成は Web UI から行う。
