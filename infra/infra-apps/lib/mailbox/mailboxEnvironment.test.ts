@@ -68,6 +68,21 @@ describe('MailboxEnvironment', () => {
     });
   });
 
+  it('writes each DKIM record under the identity name, without the zone appended again', () => {
+    const records = Object.values(
+      templateOf('Mail').findResources('AWS::Route53::RecordSet'),
+    ).filter((resource) => resource.Properties.Type === 'CNAME');
+
+    expect(records).toHaveLength(6);
+    for (const { Properties } of records) {
+      const name = JSON.stringify(Properties.Name);
+      expect(name).toContain('DkimDNSTokenName');
+      expect(name).not.toContain('example.com');
+      // The name is the token followed by a lone dot (a fully qualified name).
+      expect(Properties.Name['Fn::Join'][1].at(-1)).toBe('.');
+    }
+  });
+
   it('stores mail from SES in S3 with a notification, and activates the rule set', () => {
     const template = templateOf('Mail');
     template.hasResourceProperties('AWS::SES::ReceiptRule', {

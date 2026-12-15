@@ -105,7 +105,8 @@ export class MailStack extends Stack {
       identity.dkimRecords.forEach((record, index) => {
         new CnameRecord(this, `Dkim${key}${index}`, {
           zone,
-          recordName: record.name,
+          // SES gives the full name; the trailing dot stops CDK from appending the zone to it.
+          recordName: `${record.name}.`,
           domainName: record.value,
         });
       });

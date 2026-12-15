@@ -4,10 +4,12 @@ import {
   PolicyStatement,
   Role,
   WebIdentityPrincipal,
+  type IOidcProvider,
 } from 'aws-cdk-lib/aws-iam';
 import type { Construct } from 'constructs';
 
-const GITHUB_OIDC_ISSUER = 'https://token.actions.githubusercontent.com';
+const GITHUB_OIDC_HOST = 'token.actions.githubusercontent.com';
+const GITHUB_OIDC_ISSUER = `https://${GITHUB_OIDC_HOST}`;
 
 export type GithubOidcStackProps = StackProps & {
   /** The GitHub repository allowed to deploy, as `owner/name`. */
@@ -24,6 +26,11 @@ export type GithubOidcStackProps = StackProps & {
   qualifier?: string;
   /** Regions whose bootstrap roles the role may assume. Defaults to this stack's region. */
   regions?: string[];
+  /**
+   * An account holds one OIDC provider per issuer. Set this when another stack (or another
+   * repository's CDK app) already created GitHub's: the provider is used, not created.
+   */
+  useExistingProvider?: boolean;
 };
 
 /**
@@ -46,18 +53,25 @@ export class GithubOidcStack extends Stack {
       branches,
       qualifier = DefaultStackSynthesizer.DEFAULT_QUALIFIER,
       regions,
+      useExistingProvider = false,
       ...props
     }: GithubOidcStackProps,
   ) {
     super(scope, id, props);
 
-    const provider = new OidcProviderNative(this, 'Provider', {
-      url: GITHUB_OIDC_ISSUER,
-      clientIds: ['sts.amazonaws.com'],
-    });
+    const provider: IOidcProvider = useExistingProvider
+      ? OidcProviderNative.fromOidcProviderArn(
+          this,
+          'Provider',
+          `arn:${this.partition}:iam::${this.account}:oidc-provider/${GITHUB_OIDC_HOST}`,
+        )
+      : new OidcProviderNative(this, 'Provider', {
+          url: GITHUB_OIDC_ISSUER,
+          clientIds: ['sts.amazonaws.com'],
+        });
 
     // Only runs of this repository on the listed branches are trusted, never forks or PRs.
-    const host = 'token.actions.githubusercontent.com';
+    const host = GITHUB_OIDC_HOST;
     this.deployRole = new Role(this, 'DeployRole', {
       roleName: 'ses-mailbox-github-actions-deploy',
       description: `GitHub Actions (${repository}) deploys the CDK app through the bootstrap roles`,
