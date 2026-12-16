@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { callApi } from '../lib/api';
-import { personLabel, shortDate } from '../lib/format';
 import { keys } from '../lib/queries';
+import { MessageRow, ListSkeleton } from './MessageRow';
+import styles from './mail.module.css';
 
 type Props = { tenantId: string; q: string; selected?: string | undefined };
 
@@ -15,15 +16,17 @@ export function SearchResults({ tenantId, q, selected }: Props) {
   });
 
   if (query.error) return <p className="notice">検索できませんでした: {String(query.error)}</p>;
-  if (!query.data) return <p className="notice">検索中…</p>;
+  if (!query.data) return <ListSkeleton />;
   if (query.data.items.length === 0) return <p className="notice">見つかりませんでした。</p>;
 
   return (
-    <ul className="message-list">
+    <ul className={styles.list}>
       {query.data.items.map(({ message, mailboxId, excerpt }) => (
         <li key={`${mailboxId}/${message.id}`}>
-          <button
-            className={`row${message.id === selected ? ' selected' : ''}`}
+          <MessageRow
+            message={message}
+            selected={message.id === selected}
+            snippet={excerpt}
             onClick={() =>
               void navigate({
                 to: '/t/$tenantId/m/$mailboxId/$folder',
@@ -31,15 +34,7 @@ export function SearchResults({ tenantId, q, selected }: Props) {
                 search: { m: message.id, q },
               })
             }
-          >
-            <span className="who">{personLabel(message.from)}</span>
-            <span className="when">{shortDate(message.receivedAt)}</span>
-            <span className="subject">
-              {message.subject || '(件名なし)'}
-              {message.hasAttachments ? ' 📎' : ''}
-            </span>
-            <span className="snippet">{excerpt}</span>
-          </button>
+          />
         </li>
       ))}
     </ul>

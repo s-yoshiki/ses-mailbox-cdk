@@ -9,9 +9,11 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
     "@repo/api-contract": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
+    "lucide-react": "^1.92.0",
     "react": "catalog:",
     "react-dom": "catalog:",
     "zod": "catalog:"

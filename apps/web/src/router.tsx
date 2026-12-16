@@ -1,8 +1,11 @@
-import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
+import {
+  createRootRoute,
+  lazyRouteComponent,
+  createRoute,
+  createRouter,
+} from '@tanstack/react-router';
 import { Home } from './views/Home';
-import { MailboxPage } from './views/MailboxPage';
 import { Root } from './views/Root';
-import { SettingsPage } from './views/SettingsPage';
 
 const rootRoute = createRootRoute({ component: Root });
 
@@ -22,13 +25,13 @@ const mailboxRoute = createRoute({
     q: typeof search.q === 'string' && search.q.trim() ? search.q : undefined,
     compose: search.compose === 'new' || search.compose === 'reply' ? search.compose : undefined,
   }),
-  component: MailboxPage,
+  component: lazyRouteComponent(() => import('./views/MailboxPage'), 'MailboxPage'),
 });
 
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/t/$tenantId/settings/$tab',
-  component: SettingsPage,
+  component: lazyRouteComponent(() => import('./views/SettingsPage'), 'SettingsPage'),
 });
 
 export const router = createRouter({

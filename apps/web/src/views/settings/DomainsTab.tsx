@@ -1,3 +1,4 @@
+import styles from './settings.module.css';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { callApi } from '../../lib/api';
@@ -37,7 +38,11 @@ export function DomainsTab({ tenantId }: { tenantId: string }) {
           {list.data?.items.map((entry) => (
             <tr key={entry.domain}>
               <td>{entry.domain}</td>
-              <td>{STATUS[entry.status]}</td>
+              <td>
+                <span className={styles.badge} data-status={entry.status}>
+                  {STATUS[entry.status]}
+                </span>
+              </td>
             </tr>
           ))}
         </tbody>

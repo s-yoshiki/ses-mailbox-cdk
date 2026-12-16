@@ -1,83 +1,106 @@
 import type { Me } from '@repo/api-contract';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { logout } from '../lib/auth';
+import { Archive, File, Inbox, PenLine, Send, Settings, ShieldAlert, Trash2 } from 'lucide-react';
 import { FOLDER_LABELS } from '../lib/format';
+import s from './mailbox.module.css';
 
+const icons = {
+  inbox: Inbox,
+  sent: Send,
+  draft: File,
+  archive: Archive,
+  junk: ShieldAlert,
+  trash: Trash2,
+};
 type Props = {
   me: Me;
   tenantId: string;
-  mailboxId?: string | undefined;
-  folder?: string | undefined;
+  mailboxId: string;
+  folder: string;
+  onClose: () => void;
+  onCompose: () => void;
 };
 
-export function Sidebar({ me, tenantId, mailboxId, folder }: Props) {
+export function Sidebar({ me, tenantId, mailboxId, folder, onClose, onCompose }: Props) {
   const navigate = useNavigate();
-  const tenant = me.tenants.find((entry) => entry.tenantId === tenantId);
-  const canAdmin = tenant && tenant.role !== 'member';
+  const tenant = me.tenants.find((t) => t.tenantId === tenantId);
+  const mailbox = tenant?.mailboxes.find((m) => m.id === mailboxId);
+  function open(nextTenant: string, nextMailbox: string) {
+    onClose();
+    void navigate({
+      to: '/t/$tenantId/m/$mailboxId/$folder',
+      params: { tenantId: nextTenant, mailboxId: nextMailbox, folder: 'inbox' },
+      search: {},
+    });
+  }
   return (
-    <nav className="sidebar" aria-label="メールボックス">
+    <nav className={s.nav} aria-label="メールボックス">
+      <button className={`primary ${s.compose}`} onClick={onCompose}>
+        <PenLine size={17} />
+        新規作成
+      </button>
       {me.tenants.length > 1 && (
         <select
           aria-label="テナント"
           value={tenantId}
-          onChange={(event) => {
-            const next = me.tenants.find((entry) => entry.tenantId === event.target.value);
+          onChange={(e) => {
+            const next = me.tenants.find((t) => t.tenantId === e.target.value);
             const first = next?.mailboxes[0];
-            if (next && first) {
-              void navigate({
-                to: '/t/$tenantId/m/$mailboxId/$folder',
-                params: { tenantId: next.tenantId, mailboxId: first.id, folder: 'inbox' },
-                search: {},
-              });
-            }
+            if (next && first) open(next.tenantId, first.id);
           }}
         >
-          {me.tenants.map((entry) => (
-            <option key={entry.tenantId} value={entry.tenantId}>
-              {entry.name}
+          {me.tenants.map((t) => (
+            <option key={t.tenantId} value={t.tenantId} disabled={!t.mailboxes.length}>
+              {t.name}
             </option>
           ))}
         </select>
       )}
-      {tenant?.mailboxes.map((mailbox) => (
-        <div key={mailbox.id} className="mailbox">
-          <strong title={mailbox.address}>{mailbox.name}</strong>
-          {mailbox.id === mailboxId && (
-            <ul>
-              {(Object.keys(FOLDER_LABELS) as Array<keyof typeof FOLDER_LABELS>).map((name) => (
-                <li key={name}>
-                  <Link
-                    to="/t/$tenantId/m/$mailboxId/$folder"
-                    params={{ tenantId, mailboxId: mailbox.id, folder: name }}
-                    search={{}}
-                    className={name === folder ? 'active' : undefined}
-                  >
-                    {FOLDER_LABELS[name]}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          {mailbox.id !== mailboxId && (
-            <Link
-              to="/t/$tenantId/m/$mailboxId/$folder"
-              params={{ tenantId, mailboxId: mailbox.id, folder: 'inbox' }}
-              search={{}}
-            >
-              開く
-            </Link>
-          )}
-        </div>
-      ))}
-      <div className="sidebar-footer">
-        {canAdmin && (
-          <Link to="/t/$tenantId/settings/$tab" params={{ tenantId, tab: 'mailboxes' }}>
-            設定
-          </Link>
+      <div className={s.identity}>
+        {tenant && tenant.mailboxes.length > 1 ? (
+          <select
+            aria-label="メールボックスを切り替え"
+            value={mailboxId}
+            onChange={(e) => open(tenantId, e.target.value)}
+          >
+            {tenant.mailboxes.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name} · {m.address}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <strong>{mailbox?.name}</strong>
         )}
-        <span className="muted">{me.email}</span>
-        <button onClick={() => void logout()}>サインアウト</button>
+        <small title={mailbox?.address}>{mailbox?.address}</small>
       </div>
+      {Object.entries(FOLDER_LABELS).map(([name, label]) => {
+        const Icon = icons[name as keyof typeof icons];
+        return (
+          <Link
+            key={name}
+            to="/t/$tenantId/m/$mailboxId/$folder"
+            params={{ tenantId, mailboxId, folder: name }}
+            search={{}}
+            onClick={onClose}
+            className={folder === name ? s.active : undefined}
+          >
+            <Icon size={18} />
+            {label}
+          </Link>
+        );
+      })}
+      {tenant && tenant.role !== 'member' && (
+        <Link
+          className={s.settings}
+          to="/t/$tenantId/settings/$tab"
+          params={{ tenantId, tab: 'mailboxes' }}
+          onClick={onClose}
+        >
+          <Settings size={18} />
+          設定
+        </Link>
+      )}
     </nav>
   );
 }

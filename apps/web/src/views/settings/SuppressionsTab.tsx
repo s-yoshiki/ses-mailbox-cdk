@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { callApi } from '../../lib/api';
+import { ConfirmAction } from './ConfirmAction';
 
 const REASONS = { bounce: 'バウンス', complaint: '苦情', manual: '手動' } as const;
 
@@ -29,7 +30,12 @@ export function SuppressionsTab({ tenantId }: { tenantId: string }) {
               <td>{REASONS[entry.reason]}</td>
               <td>{new Date(entry.at).toLocaleString('ja-JP')}</td>
               <td>
-                <button onClick={() => remove.mutate(entry.address)}>解除</button>
+                <ConfirmAction
+                  label="解除"
+                  title="送信停止を解除しますか?"
+                  description={`${entry.address} に再びメールを送信できるようになります。原因が解消していることを確認してください。`}
+                  onConfirm={() => remove.mutate(entry.address)}
+                />
               </td>
             </tr>
           ))}
