@@ -23,7 +23,8 @@
     "@repo/mail-store": "workspace:*",
     "@repo/search": "workspace:*",
     "hono": "catalog:",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "@hono/aws-lambda": "catalog:"
   },
   "devDependencies": {
     "@repo/tsconfig": "workspace:*",
