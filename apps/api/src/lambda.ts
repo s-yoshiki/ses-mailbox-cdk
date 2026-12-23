@@ -12,7 +12,7 @@ import { AwsDomainProvisioner, CognitoUserDirectory } from '@repo/domain-admin';
 import { S3SentStorage, SesRawSender } from '@repo/mail-send';
 import { DynamoMailStore } from '@repo/mail-store';
 import { PendingIndexWriter, S3ObjectStore, type SearchHit } from '@repo/search';
-import { handle } from 'hono/aws-lambda';
+import { handle } from '@hono/aws-lambda';
 import { createApp } from './app';
 import type { ApiDeps } from './deps';
 

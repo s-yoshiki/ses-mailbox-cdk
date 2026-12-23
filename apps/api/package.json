@@ -16,6 +16,7 @@
     "@aws-sdk/client-sesv2": "catalog:",
     "@aws-sdk/lib-dynamodb": "catalog:",
     "@aws-sdk/s3-request-presigner": "catalog:",
+    "@hono/aws-lambda": "catalog:",
     "@repo/api-contract": "workspace:*",
     "@repo/domain-admin": "workspace:*",
     "@repo/mail-core": "workspace:*",
